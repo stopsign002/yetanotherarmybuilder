@@ -1,6 +1,6 @@
 # SYNC.md
 
-Reference for the offline-first cloud sync layer (rewritten for the 2026-10-30 fix batch: owner gate, pull abort, parking, per-key bag merge, quota-safe saves). Frontend lives in [sync.js](../js/app/sync.js); the server side it talks to is [armies.js](../../api/armies.js) and [state.js](../../api/state.js). Read this before debugging or extending sync.
+Reference for the offline-first cloud sync layer: owner gate, pull abort, parking, per-key bag merge, quota-safe saves. The client lives in [sync.js](../js/app/sync.js). The server it talks to (`/armies`, `/state`, last-write-wins, `applied`, limits) is specified in [api/README.md](../../api/README.md) and is not restated here. Read this before debugging or extending sync.
 
 The system is *offline-first*: every write hits localStorage first and the network is only an eventually-consistent best-effort second hop. The whole layer revolves around an idempotent op queue, debounced flushes, and last-write-wins reconciliation against the server.
 
@@ -8,11 +8,10 @@ The system is *offline-first*: every write hits localStorage first and the netwo
 
 ### Synced
 
-- **`yaab_armies`** — pushed *per id* as a full payload, not as a single bag. Every army is its own server row keyed by the client-generated `id`. See `runOp` in [sync.js](../js/app/sync.js) and the `payload` column in [armies.js#L65](../../api/armies.js#L65).
+- **`yaab_armies`** — pushed *per id* as a full payload, not as a single bag. Every army is its own server row keyed by the client-generated `id`. See `runOp` in [sync.js](../js/app/sync.js); the server stores each payload as opaque text in the `armies` table.
 - **The "synced bag"** — a small allowlist of localStorage keys that get pushed together as one opaque blob to `/api/state`. Currently:
   - `yaab_favorites`
   - `yaab_recents`
-  - `yaab_collection`
   - `yaab_reserves`
   - `yaab_requisitions`
   - `yaab_crusade_rosters`
@@ -24,13 +23,13 @@ The system is *offline-first*: every write hits localStorage first and the netwo
   - `yaab_theme`
 
   See `SYNCED_BAG_KEYS` in [sync.js](../js/app/sync.js) — that list is
-  the authority; this one has drifted from it before.
+  the authority, and the list above may lag it.
 
-### NOT synced (intentional)
+### Not synced (intentional), and one exception
 
-  **`yaab_theme` is the deliberate exception** and is bag-synced: it is chosen under *Account* in the Settings drawer, and a theme that only applied on the laptop would not be what "my account looks like this" means. `themes.js` listens for the synthetic `storage` event the bag pull fires (section 5) so a second device repaints without a reload.
+- **`yaab_theme` is bag-synced**, the one UI preference that is: it is chosen under *Account* in the Settings drawer, and a theme that only applied on the laptop would not be what "my account looks like this" means. `themes.js` listens for the synthetic `storage` event the bag pull fires (section 5) so a second device repaints without a reload.
 - **`yaab_current_army_id`** — which army this device has open. Deliberately device-local: two devices can sit on different armies, and syncing it would yank one of them. Written by the `App.state.currentArmy` accessor in [state.js](../js/app/state.js); see section 6.4.
-- **Faction game data** — comes from the embedded 40kdc bundle (`window.DC`, via `js/data/dc-adapter.js`), rebuilt locally each load. It's a deterministic function of the dataset, never user data, so it's never synced. (Sync is data-source-agnostic regardless.)
+- **Faction game data** — loaded each page from the generated dataset (`js/data/dataset-loader.js`, contract in [DATASET.md](DATASET.md)). It is never user data, so it is never synced.
 - **Auth hint** — `yaab_auth_session_hint` is a UI hint, not user data. The cookie is the truth.
 
 If you add a new feature with a `yaab_*` localStorage key, decide deliberately: bag-synced (add to `SYNCED_BAG_KEYS`) or device-local (don't).
@@ -79,7 +78,7 @@ The army path is invoked from `ArmyManager.save()` — only when the localStorag
 
 `flushPendingNow` ([sync.js](../js/app/sync.js)) cancels both pending timers and runs their work *synchronously* so the queue ends up persisted in localStorage before navigation. It's wired to the `pagehide` event ([sync.js](../js/app/sync.js)).
 
-History: without this, the sequence "edit → Save → reload within 500ms" would let the page tear down before the debounce timer fired, the diff never ran, no `putArmy` op was ever enqueued, and the edit silently never reached cloud. (Commit `64e7f3b`.) `pagehide` is used instead of `beforeunload` because it fires reliably on mobile bfcache and tab-close.
+Why: without it, "edit → Save → reload within 500 ms" lets the page tear down before the debounce timer fires, the diff never runs, no `putArmy` op is enqueued, and the edit silently never reaches the cloud. `pagehide` is used instead of `beforeunload` because it fires reliably on mobile bfcache and tab-close.
 
 ## 5. Push direction (`drainQueue` → `runOp`)
 
@@ -97,7 +96,7 @@ On `applied: false`:
 4. If this id is `App.state.currentArmy`, swap `App.state.currentArmy` *and* `mgr.currentArmy` and toast.
 5. `mgr.save()` + `App.renderAll()`.
 
-Then we update `known[id]` to the cloud ts — **only if `mgr.lastSaveOk` is not false**. `known` means "on the server AND on this device"; recording it for an army that only exists in memory (quota) is how a full localStorage used to become a cloud delete after the next reload (section 6.1's discriminator reads "known but missing locally" as a local deletion). Left unrecorded, the next pull simply adopts the army back from the cloud.
+Then we update `known[id]` to the cloud ts — **only if `mgr.lastSaveOk` is not false**. `known` means "on the server AND on this device"; recording it for an army that only exists in memory (quota) would turn a full localStorage into a cloud delete after the next reload (section 6.1's discriminator reads "known but missing locally" as a local deletion). Left unrecorded, the next pull simply adopts the army back from the cloud.
 
 **Request shaping.** The name is truncated to 200 chars (the API's cap — an over-long name used to 400 and wedge the queue); a payload over 1,000,000 chars is parked as 413 without a round trip.
 
@@ -105,7 +104,7 @@ Then we update `known[id]` to the cloud ts — **only if `mgr.lastSaveOk` is not
 
 The bag is never pushed blind. `runOp` `putState`: `GET /state` → `mergeBag` (section 7) → write the keys the cloud won locally (`applyCloudWinners`, which fires `yaab-bag-pulled` + a synthetic `storage` event per key) → if anything of ours still differs from the cloud, `PUT` the merged bag stamped `max(now, cloud.updated_at + 1ms)` (a device with a slow clock can still supersede the version it just merged). On `applied: false` another device wrote in between: refetch and merge again, up to 3 times, then a 409-style error backs off. The echo of a lost write is never recorded as pushed.
 
-If we *didn't* do this adopt step, the next `diffAndEnqueueArmies` would compare local's `updatedAt` (still stale) against `known[id]` (now the server ts) — they wouldn't match, so we'd enqueue another `putArmy`, which the server would reject again with the same response, looping forever. (Commit `3ecc859`.)
+Without this adopt step, the next `diffAndEnqueueArmies` would compare local's `updatedAt` (still stale) against `known[id]` (now the server ts), see a mismatch, and enqueue another `putArmy`, which the server would reject again with the same response, looping forever.
 
 ### Convert-to-delete
 
@@ -119,9 +118,9 @@ If a `putArmy` op fires for an id that's no longer in `mgr.armies` (the user del
 - on `visibilitychange → visible` and on `online` (pull first, then drain — so a device coming back online with queued edits for an army deleted elsewhere does not re-create it),
 - on **Load army** (events.js) and **Sync now** (`syncNow`, which also re-arms parked ops).
 
-It's gated by `_pulling` so concurrent triggers don't pile on, and by `syncAllowed()` (signed in, owner matches, no account-switch dialog up). `drainQueue` bails while `_pulling` is true; `pullAll` releases `_pulling` before its own closing `drainQueue()` (until 2026-10-30 that closing drain silently never ran).
+It's gated by `_pulling` so concurrent triggers don't pile on, and by `syncAllowed()` (signed in, owner matches, no account-switch dialog up). `drainQueue` bails while `_pulling` is true, so `pullAll` releases `_pulling` before its own closing `drainQueue()`.
 
-**It returns `null` and changes nothing** when offline, when either GET fails for any reason other than 401 (logged once per failure streak, no toast), when `GET /armies` is not an array or `GET /state` is neither an object nor the literal `null`, or when the session changed while it waited. A failed `GET /armies` used to be read as "the cloud has no armies", and section 6.2 then deleted every synced army on the device (#108); a failed `GET /state` used to queue a `putState` over a newer cloud bag.
+**It returns `null` and changes nothing** when offline, when either GET fails for any reason other than 401 (logged once per failure streak, no toast), when `GET /armies` is not an array or `GET /state` is neither an object nor the literal `null`, or when the session changed while it waited. A failed GET is never read as an empty cloud: an empty `GET /armies` result would make section 6.2 delete every synced army on the device, and an empty `GET /state` would queue a `putState` over a newer cloud bag.
 
 It fetches `GET /armies` (summaries only) and `GET /state` in parallel, then runs four sections in order:
 
@@ -136,7 +135,7 @@ For each local army with a cloud counterpart ([sync.js](../js/app/sync.js)):
 - **Parked** (refused by the server, or another account's local-only copy) → skipped entirely.
 - **Local-only** (no cloud counterpart) → if `known` has it, another device deleted it: remove it here ("deleted elsewhere"). Otherwise it is new on this device → enqueue `putArmy`.
 - **`localTs > cloudTs`** → enqueue `putArmy`. `drainQueue` will push it.
-- **`cloudTs > localTs`** → fetch + adopt. **Including when this is the active `currentArmy`** — swap `App.state.currentArmy` and `mgr.currentArmy` to the new object and toast `"Army updated from another device."` (Commit `143de8f` — earlier the active army was protected from cloud-newer pulls and *uploaded local instead*, which silently clobbered fresh saves from another device.)
+- **`cloudTs > localTs`** → fetch + adopt. **Including when this is the active `currentArmy`** — swap `App.state.currentArmy` and `mgr.currentArmy` to the new object and toast `"Army updated from another device."` The active army is deliberately not protected from a newer cloud copy: uploading local instead would silently clobber fresh saves from another device.
 - **Equal timestamps** — already in sync, just refresh `known[id]`.
 
 Cloud-only adoptions and cloud-newer adoptions are kicked off as parallel promises and `await Promise.all`'d. Every `known` change from 6.1/6.2 is **collected and written only after `mgr.save()` succeeds** (step 4) — same reason as section 5.
@@ -151,7 +150,7 @@ If, after section 2, `App.state.currentArmy` is still the *fresh boot placeholde
 
 **Once per page load only**, guarded by `_promotedPlaceholder`. `pullAll` also runs on every `visibilitychange → visible`, and ungated the block would seize a placeholder the user had *deliberately* opened: click New Army, walk away, come back, and the app has swapped you onto an old list. Deliberately starting a new army is not "untouched" — only the boot-time placeholder is.
 
-History: without the promote at all, signing in on a fresh device would pull the user's armies into `mgr.armies` but leave `App.state.currentArmy` as the empty placeholder created at boot, so the user saw their list of saved armies but the main view showed an empty new-army screen. (Commit `86942bb`.) Without the once-per-load gate and the remembered-id preference, returning to the tab after a while silently changed which army was loaded.
+Why: without the promote, signing in on a fresh device would pull the user's armies into `mgr.armies` but leave `App.state.currentArmy` as the empty placeholder created at boot, so the user would see their saved-army list but an empty new-army screen. Without the once-per-load gate and the remembered-id preference, returning to the tab after a while would silently change which army is loaded.
 
 After all four sections: `mgr.save()` then (if it worked) the `known` writes, record `yaab_sync_owner` if missing, `App.renderAll()`, re-apply the dropdown selections, toast a summary, release `_pulling`, `drainQueue`.
 
@@ -159,7 +158,7 @@ After all four sections: `mgr.save()` then (if it worked) the `known` writes, re
 
 - **Armies: most-recent timestamp wins**, full-army replace. No field-level merge, no three-way diff.
 - The active army on this device is **not** protected from a newer cloud copy. It will be replaced in place and the user gets a toast. This is deliberate (see section 6.2 history).
-- **The state bag merges per key.** It used to be whole-blob last-write-wins stamped at push time and pushed without pulling first, which stopped being acceptable once the bag carried collection, reserves, requisitions, custom names and card presets: a desktop tab left open, starring one favourite, pushed its stale snapshot over reserves logged on the phone. Now each key is decided on its own (`mergeBag`):
+- **The state bag merges per key**, not as one whole-blob last-write-wins push. The bag carries collection-like data (reserves, requisitions, custom names, card presets), so a desktop tab left open, starring one favourite, must not push its stale snapshot over reserves logged on the phone. Each key is decided on its own (`mergeBag`):
   1. both sides carry a change time for the key → the newer wins;
   2. else the key is dirty here (changed while signed in, not yet pushed) → ours;
   3. else the cloud has the key (a value, or a deletion time) → the cloud's;
@@ -180,7 +179,7 @@ this.updatedAt = updatedAt || new Date().toISOString();
 
 The `||` fallback only fires for *brand new* armies. Round-trip through `toJSON` / `fromJSON` is lossless.
 
-History: an earlier version of the constructor unconditionally set `updatedAt = new Date().toISOString()` on every load. That made every device's local copy look "newer" than cloud the instant the page loaded, every diff turned into a `putArmy`, and every save on another device got clobbered the next time this device drained. **Don't undo this.** The comment in [army.js](../js/army.js) calls it out — leave it alone.
+Why it matters: if the constructor set `updatedAt = new Date().toISOString()` unconditionally on every load, every device's local copy would look "newer" than the cloud the instant the page loaded, every diff would become a `putArmy`, and every save on another device would be clobbered the next time this device drained. **Don't undo this.** The comment in [army.js](../js/army.js) calls it out — leave it alone.
 
 ## 9. Auth integration
 
@@ -203,9 +202,11 @@ Local account data is tagged with the username it belongs to. `gateOwner` at sig
 
 ### Sign-out (`App.Auth.signOut()`)
 
-Keep / Remove / Cancel dialog (`docs/AUTH.md` §8a). **Remove** runs, in order: `drainNow(8000)` while still signed in (flush the debounces, cut any backoff, drain; gives up early on an error or offline) → `logout()` → `wipeAccountData()` → reload. **Keep** just signs out; the data stays tagged with this account.
-- **401 handling.** Any `apiFetch` that gets a 401 invokes `App.Auth.handleSessionExpired()` ([sync.js](../js/app/sync.js)) which flips local state to signed-out and toasts. The fetch itself rejects with a 401 error which `drainQueue` catches and bails on ([sync.js](../js/app/sync.js)) — no backoff, no retry, the auth layer takes it from here.
-- See [auth.js](../js/app/auth.js) for `handleSessionExpired`.
+Keep / Remove / Cancel dialog ([AUTH.md](AUTH.md) section 5). **Remove** runs, in order: `drainNow(8000)` while still signed in (flush the debounces, cut any backoff, drain; gives up early on an error or offline) → `logout()` → `wipeAccountData()` → navigate to `/login`. **Keep** just signs out; the data stays tagged with this account.
+
+### 401 handling
+
+Any `apiFetch` that gets a 401 invokes `App.Auth.handleSessionExpired()`, which flips local state to signed-out, toasts, and redirects to `/login?next=…` ([AUTH.md](AUTH.md) section 2). The fetch itself rejects with a 401 error which `drainQueue` catches and bails on — no backoff, no retry, the auth layer takes it from here.
 
 ## 10. Cross-tab + connectivity
 
@@ -223,8 +224,8 @@ Listeners are installed in `installListeners` ([sync.js](../js/app/sync.js)):
 
 ## 11. Failure modes
 
-- **Network errors, 5xx, a lost bag race (409)** during `drainQueue` → exponential backoff via `_backoffMs`, capped at `BACKOFF_MAX_MS = 30000`. The head op stays in the queue; one retry is scheduled. **`_draining` stays true for the whole backoff**, so only one retry loop exists — it used to drop in the `finally` of the iteration that scheduled the retry, and every edit / online / visibility event during the wait started another perpetual loop. `kickRetry()` (online, Sync now, sign-out drain) is the only way to cut the wait short.
-- **400 / 403 / 404 / 413** → permanent: the op is **parked** — removed from the queue, recorded in `yaab_sync_parked`, one toast naming the army (once per op/id/status per page load) — and the drain carries on with the next op. A parked `putArmy` is skipped by the diff until the army is edited again (its `updatedAt` moves past `armyTs`), and **Sync now** re-arms everything parked (`retryParked`). A parked `deleteArmy` also drops the id from `known`, so it is not re-enqueued. Before this, one permanent 4xx at the head blocked every later op forever with no message.
+- **Network errors, 5xx, a lost bag race (409)** during `drainQueue` → exponential backoff via `_backoffMs`, capped at `BACKOFF_MAX_MS = 30000`. The head op stays in the queue; one retry is scheduled. **`_draining` stays true for the whole backoff**, so only one retry loop exists; dropping it earlier would let every edit / online / visibility event during the wait start another perpetual loop. `kickRetry()` (online, Sync now, sign-out drain) is the only way to cut the wait short.
+- **400 / 403 / 404 / 413** → permanent: the op is **parked** — removed from the queue, recorded in `yaab_sync_parked`, one toast naming the army (once per op/id/status per page load) — and the drain carries on with the next op, so one permanent 4xx at the head cannot block every later op. A parked `putArmy` is skipped by the diff until the army is edited again (its `updatedAt` moves past `armyTs`), and **Sync now** re-arms everything parked (`retryParked`). A parked `deleteArmy` also drops the id from `known`, so it is not re-enqueued.
 - **401** → bail and let the auth layer take over (see section 9). No backoff — we'd just hit it again.
 - **`pullAll` cannot read the cloud** → returns `null`, merges nothing (section 6).
 - **localStorage full** → `ArmyManager.save()` returns false, toasts once per failure streak, sets `lastSaveOk = false`; sync is not notified and writes no `known` entries until a save succeeds. Autosave keeps the change pending and the browser's leave-page prompt appears only while it is still not on disk.
@@ -233,13 +234,11 @@ Listeners are installed in `installListeners` ([sync.js](../js/app/sync.js)):
 
 ## 12. What the server enforces
 
-See [armies.js](../../api/armies.js) and [state.js](../../api/state.js). The relevant invariants:
+The client relies on these server behaviours; the full contract (SQL, caps, status codes) is in [api/README.md](../../api/README.md), "Last-write-wins" and the `/armies` and `/state` tables:
 
-- **Last-write-wins** is implemented in SQL. Both `armies` PUT ([armies.js#L83](../../api/armies.js#L83)) and `state` PUT ([state.js#L44](../../api/state.js#L44)) are single-statement `INSERT … ON CONFLICT … DO UPDATE` with a `CASE WHEN EXCLUDED.updated_at >= row.updated_at` guard. Stale writes are discarded silently and the response echoes the current row's `updated_at` so the client can detect the discard (section 5).
-- **Cross-user PUT** on an existing army id returns **403** (`"Army belongs to another user."` — [armies.js#L94](../../api/armies.js#L94)). The PK collision goes through the `DO UPDATE` branch but the `CASE` only updates if `armies.user_id = EXCLUDED.user_id`, then the route compares the returned `user_id` to the caller's. We never silently overwrite someone else's army.
-- **Validation** — id matches `^[A-Za-z0-9_-]{1,128}$`, name ≤ 200 chars, payload ≤ 1 MB, timestamps parsed via `Date.parse`. Any failure is a 400.
-
-For the broader endpoint shape (auth cookies, rate-limit, schema), see the project root [CLAUDE.md](../../CLAUDE.md) and the source files directly.
+- Stale writes are discarded silently and the response echoes the stored `updated_at` plus `applied`, so the client can detect the discard (section 5). The client timestamp is clamped to the server clock.
+- A PUT to an army id owned by another user returns `403` without writing; the client parks it (section 11).
+- Limits the client mirrors: id `^[A-Za-z0-9_-]{1,128}$`, name at most 200 characters, payload at most 1,000,000 characters (`NAME_MAX`, `PAYLOAD_MAX` in `sync.js`).
 
 ## 13. Don't break
 

@@ -9,45 +9,46 @@ Per-file deep dive for every JavaScript module in the repo. Each entry lists:
 - **DOM** — element ids / classes the module owns or queries.
 - **Notes** — gotchas, timing, browser quirks.
 
-Cross-cutting docs:
-- `CLAUDE.md` — feature → module table, project conventions, storage table.
-- `docs/ARCHITECTURE.md` — data flow, startup sequence, hook system, lazy-loading.
-- `docs/UI.md` — UI / App roles tables, "How to add X" recipes, public namespaces.
-- `docs/PARSER.md` — parser internals + classifier rules.
-- `docs/AUTH.md`, `docs/SYNC.md` — auth/sync wire formats.
-- `docs/ADMIN_API.md`, `docs/CARDS_IMAGES_API.md` — server contracts.
+Where the neighbouring topics live (not restated here):
+- `docs/ARCHITECTURE.md` — file map, major features, data flow, startup, hooks, script load order, themes.
+- `docs/STORAGE.md` — every localStorage / sessionStorage / IndexedDB / Cache API key.
+- `docs/CACHING.md` — service worker rules, HTTP caching, `?v=` cache-busting.
+- `docs/CSS.md` — stylesheet tiers, link order, tokens, breakpoints.
+- `docs/UI.md` — how to add X, the testing checklist, the entry-reorder rule.
+- `docs/DATASET.md` — the data pipeline and the faction-file shape every renderer consumes.
+- `docs/AUTH.md`, `docs/SYNC.md` — client auth and sync; `docs/ADMIN_API.md`, `docs/CARDS_IMAGES_API.md` — server contracts.
 
 ---
 
 ## Top-level (`js/`)
 
 ### `js/db.js`
-- **Purpose:** `YaabDB` IndexedDB wrapper for parsed factions, raw `.gst` XML, GDC payloads, and user card-back images.
+- **Purpose:** `YaabDB` IndexedDB wrapper. Only the user card-back image store is live; the `factions` / `gst` / `gdc` stores are created but nothing writes them.
 - **Exports:** `window.YaabDB = { getFaction, putFaction, getAllFactions, clearFactions, getGst, putGst, clearGst, getGdc, putGdc, clearGdc, images: { LIMIT, list, count, add, remove, get } }`.
 - **Depends on:** native IndexedDB only.
 - **Storage:** IDB database `yaab`, version `DB_VERSION`. Stores: `factions`, `gst`, `gdc`, `cardBackImages`.
 - **DOM:** none.
-- **Notes:** `DB_VERSION` is `37`. With the 11e cutover the adapter no longer caches factions to IDB (it rebuilds from `window.DC` each load), so a data/field change no longer requires a bump. On a version bump, `onupgradeneeded` deletes the parsed-data stores — partial migrations are not supported. **Card-back image store is USER DATA and persists across `onupgradeneeded`** (do not include it in the parsed-shape drop). Image library capped at 30 per owner.
+- **Notes:** `DB_VERSION` is `37`. The loader fetches the dataset on every load and caches no factions, so a data or field change needs no bump. A version bump runs `onupgradeneeded`, which deletes the parsed-data stores; partial migrations are not supported. **The card-back image store is USER DATA and persists across `onupgradeneeded`** (never include it in the parsed-shape drop). The image library is capped at 30 per owner.
 
 ### `js/data/dataset-loader.js`
-- **Purpose:** **Live data source** (v2). Replaced `js/vendor/dc-bundle.js`, `js/vendor/dc-prose.js`, `js/data/dc-adapter.js` and the fetching/merging half of `js/gdc.js`. Reads `?data=candidate:<id>` (else `current`), fetches `data/dataset/<which>/manifest.json`, then the faction files, and installs `window.BSData.loadAllFactions()` resolving to the faction array in the `docs/PARSER.md` shape.
-- **Exports:** `window.BSData = { loadAllFactions, fetchFileList, fetchFile, clearCache, clearFactionCache, ... }`. Keeps the `window.WahapediaParser._internal.foldKey` stub that `attachments.js` uses (must stay until `js/parser/` is deleted).
+- **Purpose:** **Live data source.** Reads `?data=candidate:<id>` (else `current`), fetches `data/dataset/<which>/manifest.json`, then every faction file in parallel, and installs `window.BSData.loadAllFactions()` resolving to the faction array in the shape `docs/DATASET.md` §1 defines. Also derives the `window.DC.abilityText` / `DC.abilities.get` glossary shim from the dataset (`ui/glossary.js` reads it).
+- **Exports:** `window.BSData = { loadAllFactions, fetchFileList, fetchFile, clearCache, clearFactionCache }` (`fetchFileList` / `fetchFile` / `clearCache` are inert stubs; `clearFactionCache` clears the IDB `factions` store), `window.DC`, `window.YAAB_DATASET` (the loaded manifest, for debugging). Defines the `window.WahapediaParser._internal.foldKey` name-fold that `attachments.js` calls.
 - **Depends on:** `App.state`, `UI.*` re-renders, `fetch`.
 - **Storage:** none (no faction cache).
 - **DOM:** none directly.
-- **Notes:** Does no mapping, patching or overlaying: the dataset files are already in renderer shape (`docs/DATASET.md` §1, §7). Runtime-only derivations (points filters, allied roster assembly, chapter filtering) live in the app modules. Data is served `no-cache` from `/data/dataset/*` and is never touched by the service worker, so an approve is visible on the next load. v1 history (git): `dc-adapter.js` built factions from `window.DC` with hand maps, `parsePoints()` and `reconcileStrats()`.
+- **Notes:** Does no mapping, patching or overlaying: the dataset files are already in renderer shape (`docs/DATASET.md` §1, §7), and whatever they say is what the renderers get. Runtime-only derivations (points filters, chapter filtering) live in the app modules; allied units are already cloned into each host faction file at build time. Starts fetching at script-execution time so the network overlaps the other deferred scripts. A failed manifest rejects `loadAllFactions` and `bsdata-load.js` toasts it. Data is served `no-cache` from `/data/dataset/*` and never touched by the service worker (`docs/CACHING.md`), so an approve is visible on the next load.
 
 ### `js/gdc.js`
-- **Purpose:** v2: a thin module holding only the helpers renderers call directly (`App.GDC.*` outside this file). GDC data now arrives pre-merged in the dataset files; the fetching, IndexedDB read-through, `GDC_AUTHORITATIVE` handling and browser-side merge (`mergeIntoFactions`, `mergeUnitDataIntoFactions`) are deleted. GDC itself is read only by `pipeline/extract/gdc.mjs`.
-- **Exports:** the subset of `App.GDC` that renderers call (`docs/DATASET.md` §7; v1 exposed `FACTION_TO_GDC, loadAll, mergeIntoFactions, mergeUnitDataIntoFactions, _rawCache, _projectStratagem, _nameKey`).
-- **Depends on:** `App.state.factions`.
-- **Storage:** none (the v1 IDB `gdc` store is no longer written).
+- **Purpose:** Inert stub. `App.GDC` holds four no-op functions (`loadAll`, `mergeIntoFactions`, `mergeUnitDataIntoFactions`, `mergeUnitAbilitiesFromGdc`). GDC data arrives pre-merged in the dataset files and nothing in `js/` calls `App.GDC`; the script tag is still in `index.html`. GDC itself is read only by `pipeline/extract/gdc.mjs`.
+- **Exports:** `App.GDC` (no-ops).
+- **Depends on:** nothing.
+- **Storage:** none.
 - **DOM:** none.
 
 ### `js/storage.js`
 - **Purpose:** Saved-armies localStorage layer + compact `YAAB1:` deflate-base64url export/import.
 - **Exports:** `window.Storage = { saveFactionData, loadFactionData, addFaction, removeFaction, exportArmyToString, importArmyFromString, exportArmyToText, exportArmyToCSV }`.
-- **Depends on:** `Army`, native `CompressionStream` / `pako` fallback (none currently bundled), `localStorage`.
+- **Depends on:** `Army`, native `CompressionStream`, `localStorage`.
 - **Storage:** `localStorage.yaab_armies` (Array of `Army.toJSON()`), legacy `yaab_factions` (kept for back-compat, unused on read path).
 - **DOM:** none.
 - **Notes:** `YAAB1:` v2 export format is contract — bookmarked share URLs depend on it. Don't break.
@@ -65,20 +66,20 @@ Cross-cutting docs:
 ## App modules (`js/app/`)
 
 ### `js/app/state.js`
-- **Purpose:** Central state object + faction color palette + theme apply.
+- **Purpose:** Central state object + faction colour palette + `applyFactionColor`.
 - **Exports:** `App.state`, `App.VIRTUAL_PARENTS`, `App.FACTION_COLORS`, `App.DEFAULT_ACCENT`, `App.applyFactionColor`.
 - **Depends on:** none (must load early).
 - **Storage:** none directly.
-- **DOM:** sets CSS custom properties on `<html>` (`--accent`, `--accent-hover`, `--accent-rgb`, etc.). See `docs/ARCHITECTURE.md` "Things that look weird".
+- **DOM:** sets CSS custom properties on `<html>` (`--accent`, `--accent-hover`, `--accent-rgb`, etc.). `VIRTUAL_PARENTS` is a single-entry list (Adeptus Astartes) that synthesises a parent faction in the dropdown from the chapter catalogues.
 - **Notes:** `applyFactionColor(null)` resets to default. Auto-contrast for `--accent-on` is computed.
 
 ### `js/app/hooks.js`
 - **Purpose:** Extension registry so feature modules don't need to edit shared files.
-- **Exports:** `App.hooks = { bootstrap, armyChange, selectionChange, detailActions, armyToolbarActions, rosterFilters, cardClassContributors, armyEntryActions, paletteCommands }`. `App.fireBootstrap`, `App.fireArmyChange(kind, army?)`, `App.fireSelectionChange`. (`modeChange` is created by `mode-shell.js`, which fires it through its own local `fireHooks(mode)`; there is no `App.fireModeChange`.) `armyChange` kinds actually fired: `render`, `save`, `delete`, `rename`.
+- **Exports:** `App.hooks = { bootstrap, armyChange, selectionChange, detailActions, armyToolbarActions, rosterFilters, cardClassContributors, armyEntryActions, paletteCommands }`. `App.fireBootstrap`, `App.fireArmyChange(kind, army?)`, `App.fireSelectionChange`. `modeChange` is created by `mode-shell.js` (it fires it through its own local `fireHooks(mode)`; there is no `App.fireModeChange`), and `chipClearers` / `chipActive` are created lazily by whichever chip module loads first (`docs/UI.md`, "Roster filter chips").
 - **Depends on:** none.
 - **Storage:** none.
 - **DOM:** none.
-- **Notes:** Fire functions catch + console.warn per entry so one broken hook doesn't break others. `armyChange` callback signature `(army, kind?) => void`. `kind` values: `'add'`, `'remove'`, `'qty'`, `'enhancement'`, `'new'`, `'load'`, `'import'`, `'save'`, `'render'`. `rosterFilters` are AND-ed.
+- **Notes:** The fire functions catch and `console.warn` per entry, so one broken hook does not stop the others. `armyChange` callbacks are `(army, kind) => void`; the only kinds ever fired are `render` (top of `UI.renderArmyList`, so every mutation triggers it), `save` and `delete` (`army.js`) and `rename` (`events.js`). A consumer that needs to know what changed diffs the army itself. `rosterFilters` are AND-ed. Signatures for every hook: `docs/ARCHITECTURE.md`.
 
 ### `js/app/index.js`
 - **Purpose:** `DOMContentLoaded` bootstrap. Init UI, restore army, kick off load, mount toolbar actions.
@@ -115,13 +116,13 @@ Cross-cutting docs:
 ### `js/app/entry-rehydrate.js`
 - **Purpose:** Per-entry refresh of `unitData` snapshots on every `armyChange`, plus repair of stale `selectedPts`.
 - **Exports:** `App.rehydrateEntryUnitData` (returns the number of entries repriced). Registers `App.hooks.armyChange`.
-- **Depends on:** `App.state`, current faction data from `window.DC`, `App.getPointsOverride` (optional), `UI.renderArmyList`.
+- **Depends on:** `App.state`, `App.findUnit` / `App.state.allUnits` (fresh datasheets), `UI.renderArmyList`.
 - **Storage:** none directly (mutates the in-memory army; `autosave.js` persists).
 - **DOM:** none (may trigger one `UI.renderArmyList` when a price changed).
-- **Notes:** The only rehydration module (`rehydrate.js` was merged into it and deleted, 2026-10-31) — keeps the currently-edited army's entries current so a months-old add-time copy doesn't survive across data refreshes. Swapping `unitData` alone does NOT fix points: the billed cost lives on the entry as `selectedPts`, copied at add-time. When that value matches no squad option on the fresh datasheet, the entry is repriced for the SAME squad size (identified from `squadLabel`, else the pre-refresh snapshot, else a single-option datasheet) — never a different size, and never when a `yaab_points_overrides` entry exists for that unit. Re-entrancy-guarded so it can redraw from inside a `'render'` hook.
+- **Notes:** The only rehydration module. It keeps the currently-edited army's entries current so a months-old add-time copy doesn't survive across data refreshes. Swapping `unitData` alone does NOT fix points: the billed cost lives on the entry as `selectedPts`, copied at add-time. When that value matches no squad option on the fresh datasheet, the entry is repriced for the SAME squad size (identified from `squadLabel`, else the pre-refresh snapshot, else a single-option datasheet) — never a different size, and never when a `yaab_points_overrides` entry exists for that unit. Re-entrancy-guarded so it can redraw from inside a `'render'` hook.
 
 ### `js/app/id-migration.js`
-- **Purpose:** One-time, per-device migration of stale Reserves / Requisitions unit-ids from dormant BattleScribe GUIDs to current slug ids.
+- **Purpose:** One-time, per-device migration of stale Reserves / Requisitions unit-ids from retired BattleScribe GUIDs to current slug ids.
 - **Exports:** none (runs on load).
 - **Depends on:** `App.state.allUnits`, reserves/requisitions storage.
 - **Storage:** `localStorage.yaab_reserves`, `yaab_requisitions`; sentinel `yaab_idmig_v` (records the completed migration version so it runs once).
@@ -182,7 +183,7 @@ Cross-cutting docs:
 - **Depends on:** `navigator.serviceWorker`.
 - **Storage:** none directly (`sw.js` owns the `yaab-shell-<token>` Cache API entry).
 - **DOM:** none.
-- **Notes:** Loaded last in `index.html` and deferred to `load` so it doesn't compete with the ~190 boot requests. Fire-and-forget: the catch is silent and non-fatal, because without a worker the app behaves exactly as before, just with more round trips and no install prompt. `updateViaCache: 'none'` is **not optional** — it keeps `/sw.js` out of the HTTP cache on update checks, which is what makes `app/sw-kill.js` reachable. **Never version this URL** (`/sw.js?v=…`): a changed script URL creates a second registration instead of updating the first. `stamp-assets.mjs`'s regex only matches `src=`/`href=` attributes, so it can't reach the string — keep it that way. This file did the OPPOSITE (unregistered everything) from 2026-04-27 to 2026-08-16; see the "Service worker" section of `CLAUDE.md` for the four rules and the rollback.
+- **Notes:** Loaded last in `index.html` and deferred to `load` so it doesn't compete with the ~190 boot requests. Fire-and-forget: the catch is silent and non-fatal, because without a worker the app behaves exactly as before, just with more round trips and no install prompt. `updateViaCache: 'none'` is **not optional** — it keeps `/sw.js` out of the HTTP cache on update checks, which is what makes `sw-kill.js` reachable. **Never version this URL** (`/sw.js?v=…`): a changed script URL creates a second registration instead of updating the first. `stamp-assets.mjs`'s regex only matches `src=`/`href=` attributes, so it can't reach the string — keep it that way. The four worker rules and the rollback are in `docs/CACHING.md`.
 
 ### `js/app/keyboard.js`
 - **Purpose:** Global keyboard shortcuts.
@@ -337,10 +338,10 @@ Cross-cutting docs:
 - **Notes:** Sets `placeholder` only — never overwrites a user's value.
 
 ### `js/app/hero-state.js`
-- **Purpose:** Empty-army hero CTA + Cmd+K hint badge + recent-faction chip row.
-- **Exports:** `App.heroState = { pushRecent, readRecents, rerender }`.
-- **Depends on:** `App.state`, `App.hooks`. (An earlier version called `App.openStarterLists` / `App.starterListsRollRandom`; those modules were deleted and nothing defines them.)
-- **Storage:** `localStorage.yaab_recent_factions` (Array, cap 5).
+- **Purpose:** Empty-army hero CTA (shown in the army list while it is empty) + the Cmd+K / Ctrl K hint badge on the search box.
+- **Exports:** none (registers `App.hooks.bootstrap` and `selectionChange`).
+- **Depends on:** `App.state`, `App.hooks`, `UI.escapeHtml`; the CTA focuses `#army-faction-select` or opens the Load modal.
+- **Storage:** none.
 - **DOM:** `#yaab-hero-cta`, `.yaab-search-wrap`, `.yaab-kbd-hint`.
 - **Notes:** Wraps `#search-input` in `.yaab-search-wrap` so the Cmd+K badge can be absolutely positioned. The wrap's `width: 100%` is essential — `expand-pane.css` relies on it as a flex item.
 
@@ -364,9 +365,9 @@ Cross-cutting docs:
 - **Purpose:** Surface 11e allied units (Daemonic Pact, Imperial Agents, Brood Brothers…) on their HOST faction's roster: ALLY badge, visibility toggle, detail-panel tag, and an "Ally" roster-filter chip.
 - **Exports:** `App.allyTagText(unit)`, `App.allyTagTitle(unit)`; toolbar button + a single combined `rosterFilters` predicate + `cardClassContributors` (`.unit-card-ally`).
 - **Depends on:** `App.hooks`, `App.state.factions` (reads `faction.alliedRules`), `App.renderUnitRosterWithContext`, `#roster-filter-chips` (injected by `js/ui/roster.js`'s `ensureChipBar`).
-- **Storage:** `localStorage.yaab_show_allies` (`'1'` / `'0'`, **defaults off** since 2026-09-24; it defaulted on from launch until then). The chip's own state is **not** persisted — it always starts off (`null`) on load; see `docs/UI.md` "Roster filter chips — and the Ally chip".
+- **Storage:** `localStorage.yaab_show_allies` (`'1'` / `'0'`, **defaults off**; a stored `'1'` still wins). The chip's own state is **not** persisted — it always starts off (`null`) on load; see `docs/UI.md` "Roster filter chips".
 - **DOM:** `#yaab-btn-allies`, `.unit-card-ally`, `.detail-ally-tag`, `.ally-chip` (in `#roster-filter-chips`, before `.filter-chips-clear`).
-- **Notes:** Presentation only — the units themselves are attached at build time by `pipeline/build.mjs` (from the pinned 40kdc `alliedRules`), which stamps `_allyOf` / `_allyLabel` / `_allySourceFaction` / `_allyRuleIds` / `_allyDetachments` on a per-host row. Like the Legends toggle it defaults OFF (owner's call, 2026-09-24 — allied clones crowd every host roster; it launched defaulting ON because allies had been invisible). The detail tag is emitted inline by `js/ui/detail.js`, not via MutationObserver. The "Ally" chip mirrors `favorites.js`'s injection pattern (MutationObserver on `#panel-center`, inject once, disconnect) but cycles through 3 states like roster.js's own keyword chips (off → include `.active` → exclude `.excluded` → off) rather than a plain boolean; it also listens on the bar's `.filter-chips-clear` button to reset its own state, since that button only resets DOM classes and has no idea the chip's JS state variable exists. The one `rosterFilters` predicate combines the chip and the toolbar toggle so they can't contradict each other — chip `include` always wins over the toggle.
+- **Notes:** Presentation only — the units themselves are attached at build time by `pipeline/build.mjs` (from the pinned 40kdc `alliedRules`), which stamps `_allyOf` / `_allyLabel` / `_allySourceFaction` / `_allyRuleIds` / `_allyDetachments` on a per-host row. Like the Legends toggle it defaults OFF (owner's call: allied clones crowd every host roster). The detail tag is emitted inline by `js/ui/detail.js`, not via MutationObserver. The "Ally" chip mirrors `favorites.js`'s injection pattern (MutationObserver on `#panel-center`, inject once, disconnect) but cycles through 3 states like roster.js's own keyword chips (off → include `.active` → exclude `.excluded` → off) rather than a plain boolean; it also listens on the bar's `.filter-chips-clear` button to reset its own state, since that button only resets DOM classes and has no idea the chip's JS state variable exists. The one `rosterFilters` predicate combines the chip and the toolbar toggle so they can't contradict each other — chip `include` always wins over the toggle.
 
 ### `js/app/wargear-picker.js`
 - **Purpose:** Wargear picker in the unit details pane (configure-then-add).
@@ -406,7 +407,7 @@ Cross-cutting docs:
 - **Depends on:** `reserves.js` (owns the shared view toggle + stockpile widget), `App.renderUnitRosterWithContext`, `App.getMode`.
 - **Storage:** `localStorage.yaab_requisitions` (`{unitId: qty}`, **cloud-synced**); reads `yaab_units_view`.
 - **DOM:** `#unit-grid`.
-- **Notes:** Sibling to `reserves.js`. Both quantity bags are migrated from old BSData ids by `id-migration.js`.
+- **Notes:** Sibling to `reserves.js`. Both quantity bags are migrated from retired BattleScribe ids by `id-migration.js`.
 
 ### `js/app/custom-names.js`
 - **Purpose:** User-given names for characters and units. In Reserves, naming a unit splits one model off the `×N` stack as a unique unit with its own card (custom name as the title, datasheet name as a subtitle). Army entries carry the same idea as `entry.customName`, editable from the detail pane and from the Data-cards per-card panel.
@@ -443,12 +444,12 @@ Cross-cutting docs:
 - **Notes:** Renders a hard-refresh tip (Ctrl+Shift+R / ⌘⇧R, platform-detected) above entries. Every shippable change MUST add an entry.
 
 ### `js/app/faction-fx.js`
-- **Purpose:** Faction-themed add-to-army stingers + particle bursts + hero-banner archetype class.
-- **Exports:** `App.factionFx = { playAddStinger, particleBurst, archetypeForFaction, syncBanner }`.
-- **Depends on:** Web Audio API, `App.state`, `App.hooks`, `App.isSoundEnabled`, `App.FACTION_COLORS`.
-- **Storage:** none directly.
-- **DOM:** `#yaab-fx-layer`. Sets `body[data-faction-banner]`.
-- **Notes:** 15 per-faction stinger shapes. Particles ~720ms TTL. Reduced-motion + sound-enabled gated.
+- **Purpose:** Accent-coloured particle bursts at the FLIP landing site, plus a faction "archetype" attribute on `<body>` so the hero banner can paint a faction-flavoured SVG. No audio.
+- **Exports:** `App.factionFx = { particleBurst, archetypeForFaction, syncBanner }`.
+- **Depends on:** `App.state`, `App.hooks` (`armyChange`, `selectionChange`), `App.FACTION_COLORS`, `App.prefersReducedMotion`.
+- **Storage:** none.
+- **DOM:** `#yaab-fx-layer`; sets `body[data-faction-banner]`.
+- **Notes:** Reduced-motion gated (OS preference or the in-app toggle). Faction short names map to archetypes in a local table; an unmapped faction gets no banner attribute.
 
 ### `js/app/mobile-shell.js`
 - **Purpose:** Mobile-only chrome (sticky points pill, dynamic title, back arrow).
@@ -467,12 +468,12 @@ Cross-cutting docs:
 - **Notes:** One `history.pushState` per live trap, pushed only at phone width; `popstate` is never gated so entries unwind after a rotate. `closed()` rewinds with an ASYNC `history.go(-n)`, so an `opened()` arriving while that traversal is in flight (drawer → mode, Waha → Play) is recorded at once but has its push deferred to the traversal's `popstate` (#73, #106) — otherwise the push landed first and the next rewind went past the document and reloaded the page.
 
 ### `js/app/mode-shell.js`
-- **Purpose:** Build / Waha / Play / Cards mode container switching.
+- **Purpose:** Build / Cards / Play / Waha mode container switching + persistence.
 - **Exports:** `App.setMode(modeName)`, `App.getMode()`, `App.prefersReducedMotion()` (OS media query OR `body.reduce-motion`). Owns the `App.hooks.modeChange` array (callbacks receive `(mode)`); it fires them from a local `fireHooks(mode)`, not an `App.fireModeChange`.
 - **Depends on:** `App.hooks.modeChange`.
 - **Storage:** `localStorage.yaab_mode`.
-- **DOM:** `body[data-mode]`, `.mode-page` elements (`#build-mode`, `#waha-mode`, `#cards-mode`).
-- **Notes:** Loaded first among the mode modules. Bootstrap fires modeChange so build/waha/play modules can build their panels lazily.
+- **DOM:** `body[data-mode]`, `.mode-page` sections (`#build-mode`, `#cards-mode`, `#play-mode`, `#waha-mode`); dispatches a `yaab:mode-change` DOM event with `detail.mode`.
+- **Notes:** Loads after `app/index.js` and after the mode modules, so every module that pushes onto `App.hooks.modeChange` creates the array defensively first. Only `build` and `waha` are restored on launch (`RESUMABLE`); Cards hides the whole builder and Play is a game-day surface, so reopening lands in Build. Registers the phone back-trap for non-Build modes via `App.backTrap`.
 
 ### `js/app/points-filter.js`
 - **Purpose:** Comparator tokens in unit search bar (`<=200`, `>=100`, `=150`, etc.).
@@ -481,6 +482,14 @@ Cross-cutting docs:
 - **Storage:** none.
 - **DOM:** none.
 - **Notes:** `roster.js` strips matching tokens before name/keyword fuzzy-match. Multiple comparators AND together. A unit passes if ANY of its squad/variant costs satisfies all comparators.
+
+### `js/app/fits-budget.js`
+- **Purpose:** "Fits budget (≤ N)" checkbox chip in the roster filter bar: shows only datasheets whose cheapest priced size fits in the points the army has left (`pointsLimit − total`).
+- **Exports:** none. Registers a `rosterFilters` predicate, `chipClearers` / `chipActive` entries, and `armyChange` / `modeChange` listeners.
+- **Depends on:** `App.PointsFilter.unitCosts`, `App.state.currentArmy` (`pointsLimit`, `getTotalPoints`), `App.renderUnitRosterWithContext`, `UI.syncChipClearVisibility`.
+- **Storage:** none — deliberately not persisted (a filter that silently hides most of the roster on reload is a support ticket).
+- **DOM:** `label.filter-chip.filter-chip-check.fits-budget-chip` > `input[type=checkbox]`, injected into `#roster-filter-chips` before the `×` clear button.
+- **Notes:** Disabled when no points limit is set; hidden outside Build mode; a unit with unknown cost passes. Precedent for a checkbox chip: `docs/UI.md`, "Roster filter chips".
 
 ### `js/app/settings-drawer.js`
 - **Purpose:** Slide-in Settings / More drawer: Go rows (Build, Waha, Play, What's new), Army actions, Account, Appearance (theme radiogroup), toggles (Legends, allied units, reduced animations) and utilities (clear cached game data, About).
@@ -504,7 +513,7 @@ Cross-cutting docs:
 - **Depends on:** nothing.
 - **Storage:** reads `localStorage.yaab_theme`.
 - **DOM:** appends the theme `<link>` to `<head>`; sets `data-yaab-theme` and the `theme-color` meta.
-- **Notes:** The **only non-`defer` script on the page**, and it must stay last in `<head>` — see the "Themes" section of `app/CLAUDE.md` for why both of those are load-bearing. On the default theme it reads one key and returns without touching the document.
+- **Notes:** The **only non-`defer` script on the page**, and it must stay last in `<head>` — see `docs/ARCHITECTURE.md` (Themes) for why both are load-bearing. On the default theme it reads one key and returns without touching the document.
 
 ---
 
@@ -519,7 +528,7 @@ Cross-cutting docs:
 - **Notes:** `UI.init(state)` stashes the state reference and calls `UI._initTooltip()`.
 
 ### `js/ui/datasheet-parts.js`
-- **Purpose:** The one datasheet renderer shared by `detail.js`, `cards-mode.js`, `waha-mode.js` and `play-mode.js` (added 2026-10-31, simplification pass).
+- **Purpose:** The one datasheet renderer shared by `detail.js`, `cards-mode.js`, `waha-mode.js` and `play-mode.js`.
 - **Exports:** `UI.ds = { statsTable(modelStats, opts), weaponRows(weapons, opts), abilityList(abilities, opts), keywordChips(keywords) }`; also the unit chip/stat-row helpers (`UI.renderUnitChip`, `UI.statRow`) used by the roster and mode pages.
 - **Depends on:** `UI.escapeHtml`, `UI.factionShort` (helpers.js). Loads immediately after `helpers.js`, before `detail.js`.
 - **Storage:** none.
@@ -528,7 +537,7 @@ Cross-cutting docs:
 
 ### `js/ui/helpers.js`
 - **Purpose:** Shared utilities used across UI render paths.
-- **Exports:** `UI.escapeHtml`, `UI.factionShort`, `UI.slug`/`UI.nameKey`, `UI.fmtPts`, `UI.debounce` (canonical helpers; per-module copies were removed 2026-10-31), `UI._STAT_ALIASES`, `UI._CARD_STAT_PREF`.
+- **Exports:** `UI.escapeHtml`, `UI.factionShort`, `UI.slug`/`UI.nameKey`, `UI.fmtPts`, `UI.debounce` (the canonical helpers; modules do not carry their own copies), `UI._STAT_ALIASES`, `UI._CARD_STAT_PREF`.
 - **Depends on:** none.
 - **Storage:** none.
 - **DOM:** none.
@@ -571,7 +580,7 @@ Cross-cutting docs:
 - **Exports:** `UI.initDropdowns()`.
 - **Depends on:** none.
 - **Storage:** none.
-- **DOM:** `[role="menu"]` containers + their triggers (Tools / More / Export menus).
+- **DOM:** `[role="menu"]` containers + their triggers (today only the bottom-toolbar Export ▾).
 - **Notes:** Esc closes. Arrow Up/Down navigate; Enter/Space selects.
 
 ### `js/ui/faction-filter.js`
@@ -588,7 +597,7 @@ Cross-cutting docs:
 - **Depends on:** `App.state.selectedDetachment`, `App.CORE_STRATAGEMS`, GDC strats (`detachment.gdcStratagems`, `faction.gdcFactionStratagems`).
 - **Storage:** none.
 - **DOM:** `#army-rules-collapsible`, `#army-rules-section`, `#army-rules-subsection`, `#army-rules-list`, `#army-detachment-subsection`, `#army-detachment-rules-list`, `#army-stratagem-subsection`, `#army-stratagems-list`, `#army-strats-subsection`, `#army-strats-list`, `#army-strats-common-subsection`, `#army-strats-common-list`.
-- **Notes:** Strats split into detachment-specific (BSData rare + GDC) and common core. Dedup by lowercase name. Empty state placeholder when nothing selected.
+- **Notes:** Strats split into detachment-specific (`detachment.stratagems` + `gdcStratagems`) and common core. Dedup by lowercase name. Empty state placeholder when nothing selected.
 
 ### `js/ui/roster.js`
 - **Purpose:** Center-panel unit grid with capped render + scroll-append; tri-state role chips.
@@ -613,11 +622,6 @@ Cross-cutting docs:
 - **Storage:** none.
 - **DOM:** `#army-name-input`, `#points-limit-input`, `#points-current`, `#points-limit-display`, `#points-bar-pct`, `#points-bar-remaining`, `#points-bar`, `.points-summary`, `#unit-grid`, `.army-entry`, `.army-entry-card`, `.army-qty-input`, `.army-entry-remove`, `[data-build-hero="*"]` mirrors.
 - **Notes:** Dual-update path: legacy `#points-*` spans AND `[data-build-hero=*]` mirrors so `build-mode.js` doesn't lag a render behind. Enhancements rendered as badges under the name. Drag-handle stripe on the left, remove button top-right.
-
-> **Note:** there is no `js/ui/datasheet.js` and no `js/ui/tournament-export.js`
-> (both were deleted). Printable output is `js/ui/cards-mode.js` (data cards via
-> `window.print()`); the on-screen datasheet is `UI.renderUnitDetail` in `detail.js`.
-> Nothing references the old `UI.printDatasheet*` API.
 
 ### `js/ui/build-mode.js`
 - **Purpose:** Build-mode orchestrator: hero header, rules pinboard tab, roster polish.
@@ -670,7 +674,7 @@ Cross-cutting docs:
 ### `js/ui/auth-modal.js`
 - **Purpose:** Login / register / recover / recovery-code / change-password forms.
 - **Exports:** `UI.showAuthModal(mode)`.
-- **Depends on:** `window.Auth` API, `UI.escapeHtml`, `App.fireArmyChange('restore')`.
+- **Depends on:** `App.Auth`, `UI.escapeHtml`.
 - **Storage:** none.
 - **DOM:** `#modal-auth` backdrop + dynamic body.
 - **Notes:** All dynamic values escaped (security). Recovery codes shown as muted mono. See `docs/AUTH.md`.
@@ -708,16 +712,16 @@ Cross-cutting docs:
 - **Notes:** MutationObserver watches detail panel visibility/class to re-sync. SVG uses `currentColor` for tinting.
 
 ### `js/ui/cold-start.js`
-- **Purpose:** First-visit splash overlay + cold/warm-start detection during BSData load.
+- **Purpose:** Hands off from the static `#boot-splash`, then runs the cold-start overlay + progress/retry UI while factions load.
 - **Exports:** none.
-- **Depends on:** `App.hooks.bootstrap`.
-- **Storage:** sessionStorage `yaab_warmed_up`.
+- **Depends on:** `App.hooks.bootstrap`, `UI.setLoadProgress`.
+- **Storage:** reads/removes sessionStorage `yaab_bsdata_filelist_10e_v1`, which nothing writes — so the "warm start" branch is unreachable and the cold path runs every load.
 - **DOM:** `#cold-start-overlay`, `#cold-start-close`.
-- **Notes:** Loaded in `index.html`. First-visit splash + cold/warm-start detection while the dataset loads.
+- **Notes:** Safe to simplify; nothing depends on the warm branch.
 
 ### `js/ui/faction-glyphs.js`
 - **Purpose:** Inline-SVG geometric faction glyphs + injection helpers.
-- **Exports:** `App._factionGlyphsInstalled`, `App.factionGlyph(factionName)` (`App.factionGlyphPath` and `App.hasFactionGlyph` were removed 2026-10-31).
+- **Exports:** `App._factionGlyphsInstalled`, `App.factionGlyph(factionName)`.
 - **Depends on:** none.
 - **Storage:** none.
 - **DOM:** SVG injection into faction chips, roster cards, detail panel.
@@ -732,7 +736,7 @@ Cross-cutting docs:
 - **Notes:** MutationObserver watches roster grid for new cards.
 
 ### `js/ui/unit-card-themes.js`
-- **Purpose:** Adds `faction-<slug>` class to unit cards so `unit-card-themes.css` paints per-faction gradients.
+- **Purpose:** Adds `faction-<slug>` class to unit cards so the faction-theme section of `css/unit-card.css` paints per-faction gradients.
 - **Exports:** `cardClassContributor`.
 - **Depends on:** `App.hooks.cardClassContributors`, `unit._factionName`.
 - **Storage:** none.
@@ -744,7 +748,7 @@ Cross-cutting docs:
 - **Exports:** `UI.glossary.{lookup,size,terms,close}`, `UI.linkGlossary(html)`; wraps `UI.mdBold` at load so every prose renderer links terms.
 - **Depends on:** `window.DC.abilityText` / `DC.abilities` (lazy index of `faction:'core'` ids), `UI.mdBold`, `App.backTrap` (phone bottom sheet).
 - **Storage:** none.
-- **DOM:** singleton `#glossary-pop` (`role="dialog"`); links are `<button class="glossary-term" data-glossary>`; document-level capture click delegate on `.weapon-kw-tag, .core-ability-tag, .glossary-term`. Styled by `css/glossary.css` (tokens only; neutralised inside `#cards-mode`).
+- **DOM:** singleton `#glossary-pop` (`role="dialog"`); links are `<button class="glossary-term" data-glossary>`; document-level capture click delegate on `.weapon-kw-tag, .core-ability-tag, .glossary-term`. Styled in `css/detail-pane.css` (tokens only; neutralised inside `#cards-mode`).
 - **Notes:** Ambiguous single words (Leader, Heavy, Assault, …) only link outside `<strong>` with "the/has/gains" or "ability" context. Needs no hook; loaded right after `helpers.js`.
 
 ### `js/ui/offline-pip.js`
@@ -765,12 +769,15 @@ Cross-cutting docs:
 
 ---
 
-### `pipeline/` (data build, v2)
-- **Purpose:** Builds the served dataset. `extract/gdc.mjs` (28 GDC files), `extract/mfm.py` (MFM site), `extract/dc.mjs` (pinned 40kdc checkout), `build.mjs`, `validate.mjs`, `report.mjs`, `parity.mjs`, `schema/faction.schema.json`, CLI `yaab-data` (`build | validate | report | approve | rollback | list | preview`).
-- **Exports:** N/A (Node/Python scripts; Node runs in Docker, the host has no node).
-- **Depends on:** `pipeline/sources.json` (pinned inputs), `pipeline/aliases.json` (the only hand file; names only).
-- **Storage:** writes `data/dataset/{candidate,current,previous}/` (gitignored, backed up by the media leg) and scratch under `~/sites/base/yaab-data/`.
-- **Notes:** Contract and validator rules: `docs/DATASET.md`. No overrides layer. The old `build/` esbuild bundle is retired (`build/README.md`).
+### `js/data/changelog-data.js`
+- **Purpose:** `App.CHANGELOG = { version, entries }` — the "What's new" content and the release version. `scripts/stamp-assets.mjs` reads the version to stamp every asset URL and the service-worker cache name.
+- **Notes:** Every shippable change adds an entry (`app/CLAUDE.md`). `docs/CACHING.md` covers the stamping.
+
+### `js/data/stratagems-data.js`
+- **Purpose:** `App.CORE_STRATAGEMS` — the ten core stratagems (every army). A data module so `ui/faction-rules.js`, `ui/cards-mode.js` and `ui/waha-mode.js` share one array.
+
+### `pipeline/`
+Not browser code; the dataset build. Files, CLI (`yaab-data`), validator and contract: `docs/DATASET.md`.
 
 ---
 
@@ -778,9 +785,9 @@ Cross-cutting docs:
 
 - **No build step for app code.** No `import`/`export`. Plain `<script src>` in `index.html`. IIFE per file. (The offline `pipeline/` data build emits static JSON and is not browser code.)
 - **Hook-first.** Feature modules MUST register via `App.hooks` — do NOT edit shared files (`events.js`, `detail.js`, `index.html` toolbar) to add a new feature.
-- **Storage namespacing.** Every persistent key starts with `yaab_`. List in `CLAUDE.md`'s Storage table.
-- **Don't break the namespaces:** `window.App`, `window.UI`, `window.Storage`, `window.Army`, `window.ArmyManager`, `window.BSData`, `window.WahapediaParser`, `window.YaabDB`, `App.hooks`.
-- **Don't break the parser output shape** — it's the contract the dataset files follow and every renderer consumes (no `DB_VERSION` bump needed; no faction cache).
+- **Storage namespacing.** Every persistent key starts with `yaab_`. Keys: `docs/STORAGE.md`.
+- **Don't break the namespaces:** `window.App`, `window.UI`, `window.Storage`, `window.Army`, `window.ArmyManager`, `window.BSData`, `window.YaabDB`, `App.hooks`.
+- **Don't break the faction-file shape** (`docs/DATASET.md` §1) — every renderer consumes it. No `DB_VERSION` bump is needed for a data change.
 - **Don't break `Army.toJSON`/`fromJSON`** — saved armies must keep deserializing. Timestamps (`createdAt`, `updatedAt`) are required.
 - **Don't break the `YAAB1:` v2 export format** — bookmarked share URLs depend on it.
 - **Update `js/data/changelog-data.js`** for every shippable change.
