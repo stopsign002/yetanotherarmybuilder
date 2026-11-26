@@ -1,3 +1,9 @@
+> **ARCHIVED 2026-11-26 — describes the retired v1 data chain.** Everything below
+> (`js/data/dc-adapter.js`, `overlay_merge.py`, `js/vendor/dc-bundle.js`, the overlay
+> layers) was retired on 2026-10-31 (`pipeline/retire-v1.md`). Pipeline v2 makes GDC
+> primary for every faction and has no overlay layer: see `docs/DATASET.md` and
+> `pipeline/`. Kept for the history of why GDC became authoritative.
+
 # GDC-authoritative factions
 
 Written 2026-09-09 after the Ork codex verification (five three-way audits:

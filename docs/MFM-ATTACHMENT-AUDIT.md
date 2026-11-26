@@ -1,7 +1,7 @@
 # MFM attachment audit — contract
 
 Written 2026-09-10. The MFM is the oracle for Leader/Support attachments as
-well as points (see `docs/GDC-AUTHORITY.md`). Nothing in yaab reads it for
+well as points (see `docs/archive/GDC-AUTHORITY.md`). Nothing in yaab reads it for
 attachments today, so this audit answers one question for every faction:
 **does yaab let you attach exactly what the MFM says you can?**
 
