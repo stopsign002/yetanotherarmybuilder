@@ -8,7 +8,7 @@ The **app's own JavaScript is still buildless** (plain `<script src>`, IIFEs, na
 
 ## Login gate
 
-Since 2026-11-02 the whole site sits behind Caddy `forward_auth`: signed-out requests get a 302 to `/login` (sign-in page in `login/`, contract `docs/AUTH-GATE.md`, notes in `docs/AUTH.md` section 12). Consequence: `browse.sh shot <url>` now screenshots the sign-in page unless a `run` script logs in first (`FIXTURE_USER` / `FIXTURE_PASS` with `BROWSE_ENV`, via `login(page)` in `scripts/verify/_lib.mjs`). `python3 -m http.server` (below) has no gate.
+Since 2026-11-02 the whole site sits behind Caddy `forward_auth`: signed-out requests get a 302 to `/login` (sign-in page in `login/`, contract `docs/AUTH-GATE.md`, notes in `docs/AUTH.md` section 12). Consequence: `browse.sh shot <url>` now screenshots the sign-in page unless a `run` script logs in first (`FIXTURE_USER` / `FIXTURE_PASS` from `~/sites/base/yaab-fixture.env` (`set -a; . it; set +a`), forwarded with `BROWSE_ENV`; a real account on the live DB, so tag and clean up what it creates; via `login(page)` in `scripts/verify/_lib.mjs`). `python3 -m http.server` (below) has no gate.
 
 ## Running it
 
@@ -58,7 +58,7 @@ ignores `package.json` / `package-lock.json` at any depth, so a new one anywhere
 | `js/ui/auth-button.js` | Top-bar Sign-in / username button + dropdown menu (Sync now, Change password, Sign out). |
 | `js/ui/cards-mode.js` | Cards: full-page printable data-card designer (owns `#cards-mode` + `css/cards-mode.css`). Settings rail, named presets (cloud-synced), per-card page-split. |
 | `js/app/admin.js` | Site-operator admin panel (admins only). Approve/revoke users, browse+resolve bug reports, moderate card-back images. Client for `/api/admin/*`; contract in `docs/ADMIN_API.md`. |
-| `js/app/id-migration.js` | One-time per-device shim: migrates stale reserve/requisition unit-ids from dormant BSData GUIDs to slug ids. |
+| `js/app/id-migration.js` | One-time per-device shim: migrates stale reserve/requisition unit-ids from dormant BSData GUIDs to slug ids. Loads FIRST (before `sync.js`/`reserves.js`) because those bags store bare ids with no name fallback, so unmigrated keys match no unit and the list renders empty. Units cut from 11e cannot map and are left as-is. |
 | `js/app/entry-rehydrate.js` | Refreshes army entries' embedded `unitData` snapshots against current `window.DC` (add-time copies go stale across data refreshes). |
 | `js/data/` | Static data modules: the dataset loader, stratagem data, the changelog. |
 | `js/ui/` | DOM-rendering modules. Each attaches to `window.UI`. See `docs/UI.md`. |
@@ -217,7 +217,7 @@ side effect: `grimdark` has no stylesheet and sets no root attribute, so on a
 default install the whole feature costs one `localStorage` read. It was
 verified by pixel-diffing a full-page screenshot of the live site, desktop and
 phone, against the same shot taken before any of this existed — 0 of 1,296,000
-and 0 of 329,160 pixels differ. Re-run that diff before changing anything here.
+and 0 of 329,160 pixels differ. Re-run that diff before changing anything here (shoot the same two widths on the default theme before and after; any differing pixel is a regression).
 
 Three pieces:
 

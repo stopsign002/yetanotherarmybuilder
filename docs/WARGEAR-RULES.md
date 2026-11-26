@@ -11,6 +11,19 @@ carries the exact 11th wording per datasheet in `unit.gdcWargear[]`
 into structured rules and makes the picker obey them. Points (MFM
 `itemCosts`) are unchanged.
 
+**MFM points semantic (still true, do not "fix"):** an item cost is *per item
+taken, INCLUDING defaults* (Terminator Assault Squad pays +5 per thunder hammer
+it keeps; swapping to free claws refunds it). The selection `pts` is therefore
+a NET delta and can be negative; the entry's wargear sum is floored at 0. The
+MFM is the only oracle for points: a source saying an option is free (GDC marks
+the Meganobz Killsaw group free, MFM prices it +5) is the source being wrong,
+not a conflict to research. Datasheet cards print wargear with no costs at all.
+When our points disagree with MFM, check first that `extract/mfm.py` still
+parses changed prices (`▼ (-10) 65 pts` / `▲ (+15) 275 pts`) and that RSC rows
+are split with `raw_decode`; both bugs once dropped data while the match rate
+read 1.0. Normalise U+2010-2015 and U+2212 (GDC's minus is U+2011) before any
+numeric comparison against GDC text.
+
 ## 1. Schema — `unit.wargearProfile.rules[]` (replaces `options[]`; W-P writes, W-C reads)
 
 ```

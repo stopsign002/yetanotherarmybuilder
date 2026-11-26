@@ -251,3 +251,38 @@ exist.
   banner, `docs/ARCHITECTURE.md`, `build/README.md` → retired note,
   `pipeline/retire-v1.md` (the exact host commands to remove the old scripts,
   cron lines and files, mirrored to server-cron).
+
+## 11. Source lineage and app extraction
+
+**Only three independent lineages exist for 11e data**: (1) GW's official app
+dump (`com.gamesworkshop.w40k` `assets/dump.json`) -> GDC, 40kdc-data,
+ListForge; (2) BSData hand-authored catalogues -> New Recruit, GrimSlate (one
+voice, not two); (3) Wahapedia's hand-curated 11e data (independence probable,
+not proven; its CSV export became genuine 11e on 2026-08-11, earlier it was
+10e). GW's MFM site and faction-pack PDFs sit above all three. Consequences:
+GDC agreeing with 40kdc is NOT corroboration (same source, a GW-side error is
+invisible to both); right after a codex drop GDC updates within a day while the
+community sources lag for weeks, so their agreement with the old values proves
+nothing; GDC datasheets are matched by normalised name, so a GW rename shows up
+as missing data, not wrong data. **Now:** GDC + MFM are primary, 40kdc is a
+pinned snapshot (`pipeline/sources.json`), BSData is not used.
+
+**App extraction (PR #135, branch `app-extract`, draft, NOT live until the
+owner says go).** Own pipeline replacing GDC: `apkeep` (APKPure,
+`-o acknowledge_dangers=true`; the package is never run) -> `.xapk` -> base APK
+-> `assets/dump.json` (plain JSON, 131 tables, `metadata.data_version`; app
+release = data version, old versions stay downloadable as `app@version`) ->
+`extract/app.mjs` -> GDC-shaped records. Parity at data version 995 = 2 strings
+(GW's `+1<b>S</s>` typo, hand-fixed in GDC). **`build.mjs` keeps unit ids from
+`data/dataset/current/`**: a build in a tree with no `current/` (fresh
+worktree) slugs 7 Custodes ids differently and looks like a regression; test
+against a copy of the real `current/`.
+Go-live checklist: merge #135; seed `~/sites/base/yaab-data/app-dumps` from
+`~/yaab-ground-truth/2026-11-13/app-dumps/`; swap in
+`~/sites/base/yaab-data-daily.sh.staged-app-extract`; add `backup.sh` excludes
+for `sites/base/yaab-data/{app-dumps,bin,scratch}`; mirror both to server-cron;
+update the site CLAUDE.md and `~/sites/CLAUDE.md`. Open choice: repair GW's bad
+tag mechanically (candidate == current) or ship GW's text. Follow-ups: #131
+native build from the tables, #132 core rules from the dump, #133 signature
+check + second source. `scripts/verify/dataset-parity.mjs` part 2 writes to the
+fixture account, so it needs the login gate handled (#134).
