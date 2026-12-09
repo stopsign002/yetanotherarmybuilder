@@ -370,6 +370,13 @@ app: { package, appVersion, dataVersion, sha256, fetchedAt, source, lastCheck }
 - GDC's converter is not published; the mapping is recovered from the pairs
   (dump N → GDC N). Where GDC evidently hand-edited or mis-converted, follow
   the **dump** and record the difference in the accepted list with the reason.
+- One generic markup repair (owner, 2026-12-09): `clean()` runs
+  `balanceInline`, which rewrites a closing inline tag (`b i u k s`) that
+  matches nothing open, while an inline tag is open, into a close of the
+  innermost open tag. GW's `+1<b>S</s>.` (War Tempered Artifice, data
+  963–995) is the one English string it touches. A rule like this must stay
+  generic and be dry-run over every stored dump's English text; a per-string
+  fix is a corrections layer and is not allowed.
 
 `build.mjs` gains only: `GDC_JSON=<path>` (env) to read a `gdc.json` from
 somewhere other than `WORK/gdc.json`, and `manifest.sources.app` = the `app`

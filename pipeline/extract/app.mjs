@@ -86,12 +86,29 @@ export function pickStored(store) {
 }
 
 const T = (r) => (r && r.localisations && r.localisations.en) || {};
+// GW sometimes closes an inline tag with the wrong name (data 963-995:
+// War Tempered Artifice prints `+1<b>S</s>.`). A closing inline tag that
+// matches nothing open, while an inline tag is open, closes the innermost
+// open tag instead. Generic markup repair, not a per-string override; on the
+// English text of every stored dump it changes only that one string.
+const INLINE_TAGS = new Set(['b', 'i', 'u', 'k', 's']);
+export function balanceInline(s) {
+  const open = [];
+  return s.replace(/<(\/?)([a-z]+)\b[^>]*>/gi, (m, close, name) => {
+    const t = name.toLowerCase();
+    if (!INLINE_TAGS.has(t)) return m;
+    if (!close) { open.push(t); return m; }
+    if (open[open.length - 1] === t) { open.pop(); return m; }
+    if (!open.includes(t) && open.length) return `</${open.pop()}>`;
+    return m;
+  });
+}
 // GDC's text cleaning, recovered from the pairs: numeric entities the app
 // leaves in some strings (`&#x20;`, `&#x65;`) are decoded, CRLF is LF, ends
-// are trimmed.
-export const clean = (s) => (s == null ? '' : String(s))
+// are trimmed; then balanceInline.
+export const clean = (s) => balanceInline((s == null ? '' : String(s))
   .replace(/&#x([0-9a-f]+);/gi, (_m, h) => String.fromCodePoint(parseInt(h, 16))).replace(/&#(\d+);/g, (_m, d) => String.fromCodePoint(Number(d)))
-  .replace(/\r\n/g, '\n').trim();
+  .replace(/\r\n/g, '\n').trim());
 const loc = (s) => ({ en: clean(s) });
 // GDC sorts several lists on the dump's values compared AS STRINGS (cpCost
 // "10" < "9"); recovered from the pairs, see the call sites.
