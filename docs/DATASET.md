@@ -471,15 +471,17 @@ Own pipeline replacing GDC: `apkeep` (APKPure, `-o acknowledge_dangers=true`;
 the package is never run) → `.xapk` → base APK → `assets/dump.json` (plain
 JSON, 131 tables, `metadata.data_version`; app release = data version, old
 versions stay downloadable as `app@version`) → `extract/app.mjs` → GDC-shaped
-records. Parity at data version 995 is 2 strings (GW's `+1<b>S</s>` typo,
-hand-fixed in GDC).
+records. Parity at data version 995 is exact: GW's one mismatched tag
+(`+1<b>S</s>`, which GDC hand-fixed) is repaired by a generic markup rule in
+`app.mjs` (branch DATASET.md §11.4). The dump store
+`~/sites/base/yaab-data/app-dumps` is seeded (2.6.0–2.8.1, data 946–995), and
+`yaab-data build --source app --app <live app>` run from the worktree
+`~/yaab-worktrees/app-extract` builds a candidate through this path today.
 
-Go-live checklist (owner says go first): merge #135; seed
-`~/sites/base/yaab-data/app-dumps` from `~/yaab-ground-truth/2026-11-13/app-dumps/`;
+Go-live checklist (owner says go first): merge #135 (it conflicts with main);
 swap in `~/sites/base/yaab-data-daily.sh.staged-app-extract`; add `backup.sh`
 excludes for `sites/base/yaab-data/{app-dumps,bin,scratch}`; mirror both to
-server-cron; update the site CLAUDE.md and `~/sites/CLAUDE.md`. Open choice:
-repair GW's bad tag mechanically (candidate == current) or ship GW's text.
+server-cron; update the site CLAUDE.md and `~/sites/CLAUDE.md`.
 Follow-ups: #131 native build from the tables, #132 core rules from the dump,
 #133 signature check + second source, #134 `scripts/verify/dataset-parity.mjs`
 part 2 and the login gate.
