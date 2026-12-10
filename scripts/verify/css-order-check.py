@@ -10,7 +10,7 @@ css index.html` extract, or the worktree itself). Stylesheets are read in the
 order index.html links them, then css/themes/brutalist.css (appended last at
 runtime by js/theme-boot.js).
 
-Rule (docs/CSS-REORG-2026-10-31.md section 2): flatten both sets to
+Rule (docs/CSS.md, Proving a CSS change): flatten both sets to
 declarations in cascade order (link order, then source order, @media/@supports
 bodies inline). For every pair D1 before D2 in the OLD order with
   - the same property (or overlapping shorthand/longhand: `background` vs

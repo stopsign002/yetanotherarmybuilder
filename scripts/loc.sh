@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
-# loc.sh — reproducible line counts for the 2026-10-31 simplification pass
-# (docs/SIMPLIFY-2026-10-31.md). Excludes vendor, data/, changelog-data.js,
+# loc.sh — reproducible line counts for the 2026-10-31 simplification pass.
+# Excludes vendor, data/, changelog-data.js,
 # package-lock. Run from anywhere: scripts/loc.sh
 set -eu
 APP="$(cd "$(dirname "$0")/.." && pwd)"

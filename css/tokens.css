@@ -4,7 +4,7 @@
 
 /* ── CSS Variables */
 :root {
-  /* ── Scales (style unification 2026-10-31, docs/TOKENS-2026-10-31.md).
+  /* ── Scales (style unification 2026-10-31, docs/CSS.md, Scale tokens).
    * Every size, space, radius, elevation, tracking and overlay in css/ snaps
    * to one of these; change density or type here, not per file. ── */
   --fs-2xs: 10px; --fs-xs: 11px; --fs-sm: 12px; --fs-md: 13px; --fs-base: 14px;

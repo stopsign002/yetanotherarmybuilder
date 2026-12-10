@@ -1,93 +1,32 @@
-# Login gate — 2026-11-02 (contract)
+# Login gate
 
-Owner decision 2026-11-02: yaab is no longer publicly visible. Every request
-to `yaab.thewheeliebois.com` needs a signed-in, approved yaab account, except
-the sign-in page and the auth API routes it calls. Accounts are the existing
-yaab accounts (register → owner approves in the admin panel → sign in).
+yaab is not publicly visible. Every request to `yaab.thewheeliebois.com` needs a signed-in, **approved** yaab account, except the sign-in page, the few static files it needs, and the `/api/*` auth routes it calls. Accounts are yaab's own: register, the owner approves in the admin panel, sign in. Owner decision (2026-11-02): yaab is no longer publicly visible.
 
-## 1. Caddy (`~/sites/base/conf.d/yetanotherarmybuilder.caddy`, session)
+Server side of the contract (`GET /auth/me`, the 401/403 answers): [api/README.md](../../api/README.md), "Consumers". Client behaviour after sign-in: [AUTH.md](AUTH.md).
 
-- `handle_path /api/*` → yaab-api as today (the API keeps its own per-route
-  auth; `/api/auth/login|register|recover|logout|me` are reachable signed out).
-- `@public path /login /login/* /css/tokens.css /js/vendor/fonts/* /img/*`
-  → served from `app/` with no auth (the sign-in page and what it needs).
-- everything else → `forward_auth yaab-api:3000 { uri /auth/me }`; on 401/403
-  `redir /login?next={uri} 302`. The `wb_session` strip applies to the
-  forward_auth request too. The Cookie header (yaab's own session cookie) is
-  forwarded, which is how `/auth/me` answers 200.
-- `/sw.js`, `/data/dataset/*`, `index.html`, all JS/CSS are therefore gated.
+## 1. Caddy (`~/sites/base/conf.d/yetanotherarmybuilder.caddy`)
 
-## 2. Sign-in page (W-L) — `app/login/index.html`, `app/login/login.js`, `app/login/login.css`
+- `handle_path /api/*` goes to `yaab-api:3000` with the `/api` prefix stripped. The API keeps its own per-route auth; `/api/auth/login|register|recover|logout|me` are reachable signed out.
+- `@public path /login /login/* /css/tokens.css /js/vendor/fonts/* /img/*` is served from `app/` with no auth (`/login` is `no-cache`).
+- Everything else goes through `forward_auth yaab-api:3000 { uri /auth/me }`. A `401` or `403` becomes `302 /login?next={uri}`. The shared `wb_session` cookie is stripped from the forward_auth request as well as from `/api/*`; yaab's own `yaab_sid` is forwarded, which is how `/auth/me` answers `200`.
+- The gate therefore covers `index.html`, `sw.js`, every JS and CSS file and `/data/dataset/*`, so the game data is not downloadable signed out. Host jobs that need it (the pipeline, the bug fixer's `dataset-dump.mjs` smoke test) read `data/dataset/` from disk and are not affected. `sw.js` keeps network-first for navigations (a comment in it says why), so a signed-out device cannot keep showing a stale shell.
+- Only an approved, non-revoked account can hold a session: login refuses pending accounts, and revoking deletes the user's sessions, so `/auth/me` answers `401` for both.
 
-Static, buildless, no framework. CSP is the site's: `script-src 'self'`
-(so JS is the external file, no inline handlers), `style-src 'self'
-'unsafe-inline'`. Loads `/css/tokens.css` and the Cinzel fonts from
-`/js/vendor/fonts/` (see index.html `<link rel=preload>` lines for the
-paths/@font-face in css/tokens.css or base.css); everything else is in
-login.css, dark ground like the app (grimdark tokens; the page does not need
-the theme switcher). Title "Sign in · YAAB". Phone-first, 16px side gutters.
+## 2. Sign-in page (`login/index.html`, `login/login.js`, `login/login.css`)
 
-Three panes, one visible at a time, switched by links (no page reloads):
+Static and buildless, no framework. The site CSP applies (`script-src 'self'`), so the JS is an external file with no inline handlers. It loads `/css/tokens.css` and the Cinzel fonts from `/js/vendor/fonts/`, uses the dark palette (no theme switcher), title "Sign in · YAAB".
 
-1. **Sign in** (default): username, password, "Sign in" button (primary),
-   links "Create account" and "Forgot password?".
-   `POST /api/auth/login` JSON `{username, password}`, `credentials: 'same-origin'`.
-   200 → `location.replace(next)`. 401 → "Wrong username or password."
-   403 with `error: 'pending_approval'` → "Your account is waiting for
-   approval. You'll be able to sign in once Alec approves it." 429 → "Too many
-   attempts, wait a minute." Anything else → "Sign-in failed (HTTP n)."
-2. **Create account**: username, password, confirm password, "Create account".
-   `POST /api/auth/register` `{username, password}`. 200 `{pending: true,
-   recoveryCode}` → replace the pane with: the recovery code in a large
-   monospace box, a "Copy" button, the sentence "Write this down: it is the
-   only way back in if you forget your password. It will not be shown again.",
-   and "Your account now waits for approval; you'll be able to sign in once
-   it is approved." 409/400 → show the API's `error` text (e.g. username
-   taken, password rules). The username rule is the API's `USERNAME_RE` in
-   `api/validate.js`; show it as hint text under the field.
-3. **Recover**: username, recovery code, new password → `POST /api/auth/recover`
-   `{username, recoveryCode, newPassword}`; 200 → the API set a session
-   cookie, show the NEW recovery code the same way as pane 2, with a
-   "Continue" button → `location.replace(next)`. 401 → "Username or recovery
-   code not recognised."
+Four panes, one visible at a time, switched without reloads:
 
-`next` = the `next` query parameter if it is a same-origin path (starts
-with `/`, not `//`, not `/login`), else `/`. Errors live in one `<p
-role="alert">` per pane; buttons disable while a request is in flight; every
-control is styled (no bare links styled as buttons; see `~/.claude/CLAUDE.md`
-"Never ship an unstyled link or button"). Dark and light are NOT both needed;
-the page uses the tokens' dark palette.
+1. **Sign in** (default): `POST /api/auth/login`. `200` goes to `next`; `401` "Wrong username or password."; `403 pending_approval` "Your account is waiting for approval…"; `429` "Too many attempts, wait a minute."; anything else "Sign-in failed (HTTP n)."
+2. **Create account**: username (hint text states the format), password, confirm; `POST /api/auth/register`. A `200` with `recoveryCode` replaces the pane with the code in a large monospace box, a Copy button, a "write this down" note and "your account now waits for approval". Other errors show the API's `error` text.
+3. **Recover**: username, recovery code, new password; `POST /api/auth/recover`. A `200` shows the NEW code, then "Continue" goes to `next`.
+4. **Recovery code** (the display pane used by 2 and 3).
 
-## 3. App edits (W-L)
+`next` is the `next` query parameter only if it is a same-origin path (starts with `/`, not `//` or `/\`, not `/login`), else `/`. Errors live in one `<p role="alert">` per pane, buttons disable while a request is in flight, and every control is a styled `.btn`.
 
-- `js/app/auth.js` boot: when `/me` answers 401 (or no username), instead of
-  anonymous mode do `location.replace('/login?next=' + encodeURIComponent(
-  location.pathname + location.search + location.hash))`. Keep the network-
-  error branch (offline) as is: a cached shell must still open offline.
-- The existing "session-bearing call answered 401 → flip to signed out"
-  path (`setUser(null, {reason:'expired'})` sites) → same redirect.
-- `App.Auth.signOut()` / `logout()`: after the server logout and the local
-  wipe, `location.replace('/login')`.
-- `sw.js`: no change to caching rules; add a comment under the rules that the
-  shell is gated by Caddy and a signed-out navigation is a 302 to /login, so
-  rule "never cache-first" is what keeps a signed-out device from showing a
-  stale shell forever.
-- `scripts/verify/_lib.mjs` `boot()`: before `goto`, if `process.env.FIXTURE_USER`
-  and `FIXTURE_PASS` are set, `await page.request.post(SITE + '/api/auth/login',
-  {data:{username, password}})` (the context then holds the cookie); if after
-  `goto` the URL starts with `/login`, print `FAIL boot: redirected to /login
-  (set FIXTURE_USER/FIXTURE_PASS)` and return false. `scripts/play-e2e.mjs`
-  uses `BASE` + its own goto: give it the same login step (import a helper
-  `login(page)` from _lib.mjs).
-- Docs: `docs/AUTH.md` gets a "Login gate" section (what is public, where
-  the page lives, the fixture-account convention for suites), README's
-  "public" wording fixed, `CLAUDE.md` in app/ notes the gate and that
-  `browse.sh shot` now screenshots the sign-in page unless the script logs
-  in.
+## 3. In the app
 
-## 4. Verification (session)
-
-Signed-out: `/` → 302 → `/login?next=/`; `/data/dataset/current/manifest.json`
-→ 302; `/login` 200 both widths and both PNGs read; wrong password → error
-shown; `/api/auth/me` → 401. Signed-in: needs an approved fixture account —
-the owner approves it (the session never creates or approves accounts).
+- `App.Auth.init()` on a `401` or an answer without a username redirects to `/login?next=<here>`. A network error keeps the offline path, so a cached shell still opens offline.
+- `handleSessionExpired()` and sign-out (`logout()`, and "Remove local data" after its wipe) also land on `/login`.
+- Browser scripts run through `browse.sh` hit the gate and see the sign-in page. The suites sign in with an owner-approved fixture account (`claude_verify`): `FIXTURE_USER` and `FIXTURE_PASS` (from `~/sites/base/yaab-fixture.env`, passed with `BROWSE_ENV="FIXTURE_USER FIXTURE_PASS"`). `scripts/verify/_lib.mjs` `login(page)` posts `/api/auth/login` before navigating, and `boot()` prints `FAIL boot: redirected to /login` if the gate still wins. The account is real, on the live database: tag and clean up what it creates, and never create or approve an account from a script.

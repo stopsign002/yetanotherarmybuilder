@@ -1,21 +1,18 @@
-# Wargear rules — parse the datasheet prose, enforce it in the picker (contract, 2026-11-03)
+# Wargear rules — datasheet option text as structured rules, shown as an inventory with warnings
 
-Owner request: the Wargear inventory must only allow what the datasheet
-allows ("test it on Plague Marines, they are super complicated"). Today the
-options come from the pinned 40kdc snapshot's `wargear_options[].model_constraint`,
-which merges rules (Plague Marines' five different boltgun swaps become one
-"any number" option), knows nothing of "up to 2 per 5", mutual exclusivity,
-"cannot be replaced" locks or footnotes, and is 10th-edition data. GDC
-carries the exact 11th wording per datasheet in `unit.gdcWargear[]`
-(2,394 lines over all factions, ~20 phrasings). This pass parses that prose
-into structured rules and makes the picker obey them. Points (MFM
-`itemCosts`) are unchanged.
+The Wargear inventory in the picker is a full list of every weapon a unit can
+carry, with counts the player sets freely. The datasheet's own option text is
+parsed into structured rules (§1-§2); the picker compares the inventory with
+those rules and warns when it goes over a limit (§5). Points are the MFM's
+(`itemCosts`); how they are charged is in `docs/DATASET.md` §3 "Points".
 
-## 1. Schema — `unit.wargearProfile.rules[]` (replaces `options[]`; W-P writes, W-C reads)
+## 1. Schema — `unit.wargearProfile.rules[]`
 
 ```
 rule = {
-  id: "<unit.id>-wr-<n>",          // n = 1-based index of the source line; stable across builds
+  id: "<unit.id>-wr-<g>[.<k>]",    // g = 1-based index of the non-default GDC option group, .k = clause of a
+                                   // compound group; stable across builds. Rules from the prose fallback use
+                                   // the source-line index; rules from 40kdc options use "-wr-dc<k>"
   text: "<the source line verbatim>",
   kind: "replace" | "add",          // add = "can be equipped with" (nothing removed)
   model: "<model type name>" | null, // null = single-model unit ("This model…") or unit-wide ("All models…")
@@ -28,107 +25,111 @@ rule = {
   locks: [{id,name}, ...],          // "This model's boltgun cannot be replaced" → the taker's listed items are locked
   exclusiveWith: ["<rule id>", ...],// footnote "*You cannot select both of these options for the same model" /
                                     // "The same model cannot be equipped with more than one of these wargear options"
-  condition: { minModels: 10 } | null // "If this unit contains N or more models, …"
+  condition: { minModels: 10 } | null // "If this unit contains N or more models, …" (maxModels too)
 }
 profile.unparsed: ["<line>", ...]   // lines the parser could not turn into a rule (shown as prose, not enforced)
 ```
 
+Optional fields (`forbids`, `nModel`, `picks`, `distinct`, `choiceMax`,
+`choiceMaxN`, item `count`) are listed in `docs/DATASET.md` §3 "wargearProfile".
+
 Item `{id,name}` uses the sheet's own weapon/wargear names: `name` as printed
 on the datasheet (first-letter case as in `unit.weapons[].name` /
-`wargearAbilities[].name`), `id` = the existing kebab id when 40kdc has one
-for that name on this sheet, else `kebab(name)`. A choice item whose name
-matches no weapon row and no wargear ability is still emitted (the picker
-shows it; the export emits it as a Wargear ability) and logged under
-`log.wargearItemUnmatched`.
+`wargearAbilities[].name`), `id` = the MFM / 40kdc id for that name on this
+sheet, else `kebab(name)`. A choice item whose name matches no weapon row and
+no wargear ability is still emitted (the picker shows it; the export emits it
+as a Wargear ability) and logged under `log.wargearItemUnmatched`.
 
-Composition (`modelsBySize`, `defaultsBySize`) stays as built today, but
-**default loadouts now come from `gdcComposition`'s "equipped with" lines
-when present** ("Every model is equipped with: …", "The Plague Champion is
-equipped with: …"), 40kdc defaults only as fallback — so defaults and rules
-agree on names. `options[]` is no longer emitted. `budgets[]` is dropped.
+Default loadouts come from `gdcComposition`'s "equipped with" lines when
+present ("Every model is equipped with: …", "The Plague Champion is equipped
+with: …"), then GDC's Default Wargear groups, then 40kdc defaults, so defaults
+and rules agree on names. There is no `options[]` or `budgets[]` on the profile.
 
-## 2. Parser (W-P, `pipeline/wargear-rules.mjs`, called from `build.mjs` `wargearProfile()`)
+## 2. Parser (`pipeline/wargear-rules.mjs`, called from `build.mjs` `wargearProfile()`)
 
-Pure function `parseWargearRules(lines, ctx) -> { rules, unparsed }` where
-`ctx = { unitId, modelNames: [...], itemNames: [...], singleModel: bool }`.
-Phrasings to cover (counts over the current dataset in brackets):
+`parseWargearGroups(groups, ctx)` is the primary path: GDC's structured
+`wargearOptions` groups, each instruction parsed by the same clause grammar.
+`parseWargearRules(lines, ctx)` parses the flattened `gdcWargear` prose and is
+the fallback for a sheet with no groups (`log.wargearFromProse`). Both return
+`{ rules, unparsed }`, with `ctx = { unitId, modelNames, itemNames,
+singleModel }`; a prose line is one rule, and a compound line ("For every 5
+models in this unit: ◦ <clause> ◦ <clause>") yields one rule per bullet.
+(`pipeline/wargear-rules.mjs` still describes `parseWargearRules` as the main
+entry point and its rule ids as `-wr-<n>` by line; that header predates the
+groups path.)
 
-- `This model's X can be replaced with (one of the following: ◦ A ◦ B | 1 A)` [711] → replace, model null, fixed max 1.
-- `This model can be equipped with (1 A | up to N A | one of the following: …)` [379] → add, fixed max 1 or N; "up to N A" = max N of the single choice.
-- `For every N models in this unit, 1 <M>'s X can be replaced with …` [158] → replace, per_n, max 1.
-- `For every N models in this unit, up to K <M> can each have their X replaced with …` [55] → per_n, max K.
-- `For every N models in this unit, (1|up to K) <M> can (each )?be equipped with …` [18] → add, per_n.
-- `Any number of <M> can each have their X replaced with …` [152] → replace, any.
-- `Any number of <M> can each be equipped with …` [22] → add, any.
-- `The <M>'s X can be replaced with …` [127] / `The <M> can have their X replaced with …` → replace, model M, fixed max = (count of M in the unit, read at pick time) → emit `scope:"fixed", max:null` meaning "every model of that type".
-- `The <M> can be equipped with (1|up to N) A` [67] → add, model M, fixed.
-- `1 <M>('s X can be replaced with | can have (its|their) X replaced with | can be equipped with) …` [many of the 585 unmatched] → fixed max 1 on model M.
-- `Up to N <M> can each …` [42] → fixed max N.
-- `All (of the )?models in this unit can each have their X replaced with …` [26] → any, model null.
-- `One <M> (equipped with X) can be equipped with 1 A. This model's X cannot be replaced.` [6] → add, fixed 1, requires X, locks X.
-- `If this unit contains N or more models, …<any of the above>` [21] → condition.minModels.
+Phrasings the grammar covers:
+
+- `This model's X can be replaced with (one of the following: ◦ A ◦ B | 1 A)` → replace, model null, fixed max 1.
+- `This model can be equipped with (1 A | up to N A | one of the following: …)` → add, fixed max 1 or N; "up to N A" = max N of the single choice.
+- `For every N models in this unit, 1 <M>'s X can be replaced with …` → replace, per_n, max 1.
+- `For every N models in this unit, up to K <M> can each have their X replaced with …` → per_n, max K.
+- `For every N models in this unit, (1|up to K) <M> can (each )?be equipped with …` → add, per_n.
+- `Any number of <M> can each have their X replaced with …` → replace, any.
+- `Any number of <M> can each be equipped with …` → add, any.
+- `The <M>'s X can be replaced with …` / `The <M> can have their X replaced with …` → replace, model M, `scope:"fixed", max:null` meaning "every model of that type".
+- `The <M> can be equipped with (1|up to N) A` → add, model M, fixed.
+- `1 <M>('s X can be replaced with | can have (its|their) X replaced with | can be equipped with) …` → fixed max 1 on model M.
+- `Up to N <M> can each …` → fixed max N.
+- `All (of the )?models in this unit can each have their X replaced with …` → any, model null.
+- `One <M> (equipped with X) can be equipped with 1 A. This model's X cannot be replaced.` → add, fixed 1, requires X, locks X.
+- `If this unit contains N or more models, …<any of the above>` → condition.minModels.
 - `If this model is equipped with X, its Y can be replaced with …` → requires X.
 - `… X and Y replaced with …` → replaces AND; `◦ 1 A and 1 B` → bundle choice.
 - Footnotes `*You cannot select both of these options for the same model.` /
   `The same model cannot be equipped with more than one of these wargear options.`
-  apply `exclusiveWith` to the rules marked `*` (or, without asterisks, to
-  the immediately preceding rules back to the previous blank/unmarked one).
+  apply `exclusiveWith` to the rules marked `*`; without asterisks, to the
+  largest group (≥2) of rules sharing model, kind, scope, n and requires (GDC
+  sorts a sheet's wargear lines alphabetically, so a footnote's position says
+  nothing about which rules it governs).
 - `Each model's`, `Every model's` → any, model null. `its`/`their` are
   interchangeable; curly and straight apostrophes both; "weapon" plurals
   ("bubotic weapons") are names, not plurals.
 
 Numbers: "1", "2", "up to 2", "one", "two". Model names: longest match from
 `ctx.modelNames` (composition), plural tolerant ("Plague Marines" ↔ "Plague
-Marine"). Item names: match against `ctx.itemNames` case-insensitively with
-the leading count and trailing "." stripped; unmatched names are still
-emitted as items.
+Marine"). Item names: matched against `ctx.itemNames` case-insensitively with
+the leading count and trailing "." stripped; unmatched names are still emitted
+as items. Anything the grammar does not recognise goes to `profile.unparsed`
+and `log.wargearUnparsed` (per unit, in the build log), never dropped.
+`pipeline/validate.mjs` lists `wargear-unparsed` as a LISTED (not FAIL)
+category with the count.
 
-Tests: `pipeline/tests/wargear-rules.test.mjs` (node:test) with expected
-rule sets for at least: Plague Marines (10 and 5 model behaviours documented
-in comments), Intercessor Squad, Deathwatch Veterans, Battle Sisters Squad,
-Grey Knights Terminator Squad, Navis Armsmen, Inquisitorial Agents, Exaction
-Squad, Leman Russ Battle Tank, Terminator Squad, Necron Warriors, Necron
-Immortals, Boyz, Kabalite Warriors, Fire Warriors. Coverage: run over every
-unit and print `parsed / total lines`; **≥ 95 % parsed** is the bar, the
-rest land in `profile.unparsed` and `log.wargearUnparsed` (per unit, in the
-build log) — never dropped silently. `pipeline/validate.mjs` lists
-`wargear-unparsed` as a LISTED (not FAIL) category with the count.
+Tests: `pipeline/tests/wargear-rules.test.mjs` (node:test, fixtures frozen from
+real sheets: Plague Marines, Intercessor Squad, Deathwatch Veterans, Battle
+Sisters Squad, Grey Knights Terminator Squad, Navis Armsmen, Inquisitorial
+Agents, Exaction Squad, Leman Russ Battle Tank, Terminator Squad, Necron
+Warriors, Necron Immortals, Boyz, Kabalite Warriors, Fire Warriors). Coverage:
+`pipeline/tests/wargear-coverage.mjs` prints groups turned into rules over every
+unit; the bar is ≥ 95 % parsed.
 
-## 3. Picker engine (W-C, `js/app/wargear-picker.js`, plus the readers below)
+## 3. Rule arithmetic and old-entry migration
 
-Inventory view stays. Counts are per `(rule.id, choiceIndex)`. Enforce:
+The caps the picker warns about (§5) read a rule as follows:
 
-1. **Rule cap**: Σ over the rule's choices ≤ cap(rule, size): per_n → `floor(size/n) * max`; fixed → `max`, or the model type's count when `max` is null; any → the model type's count (or size when model null). Condition `minModels` unmet → rule hidden.
-2. **Model availability**: for model type M (or the whole unit when model null), Σ over all rules of `count × |replaces ∩ {X}|` for item X ≤ carriers(M, X) = number of M models whose default loadout at this size includes X, minus models that took a rule with `locks` containing X. `kind:"add"` rules consume a model too: Σ of all rule takes on M that touch the same model (every replace/add) ≤ count of M — no model gets two swaps from different rules unless they touch different items (replace boltgun + replace knives on the Champion is fine: two items; two rules both replacing the boltgun is not).
-3. **Exclusivity**: rules in one `exclusiveWith` set share one pool: Σ of their counts ≤ the smallest of their caps … no: each keeps its own cap, but a model can take only one of them, so Σ ≤ count of M.
-4. **Requires**: a take needs a model that still carries every `requires` item (default count minus removals, computed as in 2).
-5. **+** is disabled (`disabled`, not hidden) at the cap, with a `title` saying why ("Up to 2 per 5 models", "No Plague Marine still carries a boltgun", "Only one of these per model"). **−** never disabled above 0.
+1. **Rule cap** for a rule at unit size `size`: `per_n` → `floor(size/n) * max`;
+   `fixed` → `max`, or the model type's count when `max` is null; `any` → the
+   model type's count (or `size` when `model` is null). An unmet `minModels`
+   condition hides the rule.
+2. **Model availability**: for model type M (or the whole unit when `model` is
+   null), the items a rule replaces must still be carried by that many models
+   (default count at this size, minus models that took a rule whose `locks`
+   contain the item). `kind:"add"` rules consume a model too; no model takes
+   two swaps from different rules unless they touch different items.
+3. **Exclusivity**: rules in one `exclusiveWith` set share one pool; a model can
+   take only one of them.
+4. **Requires**: a take needs a model that still carries every `requires` item.
 
-Derived default rows show `defaultCount − removed`. A rule's row label is
-the choice label; the chip shows the model type when `model` is set and the
-cap text ("up to 2 per 5", "1 per 5", "1 only", "any") instead of
-"replaces X".
+**Migration** of saved entries that name 40kdc option ids
+(`plague-marines-wgo-mfm-4`): `js/app/entry-rehydrate.js` re-points each old row
+to the rule choice whose item names equal the row's `items`, preferring the rule
+whose `replaces` names equal the old option's (when known), then the same model
+type; unmatched rows stay as they are (still count in points and export) and are
+reported once to the console. Rows that land on the same choice are merged.
 
-Saved entries: `entry.wargear[]` keeps its shape `{optionId, choice, count,
-items, label, pts}` with `optionId` = rule id. **Migration** of entries saved
-against the old 40kdc option ids: on load (`js/app/entry-rehydrate.js`),
-match each old row to the new rule whose `choices[c]` item names equal the
-row's `items` and whose `replaces` names equal the old option's `replaces`
-(if known), else by items alone; unmatched rows stay as they are (still
-count in points and export) and are flagged in the console once. Readers to
-switch from `options` to `rules`: `wargear-picker.js` (groupCost,
-effectiveCounts, takeSelections, maxFor), `entry-rehydrate.js`,
-`army.js` wargear points (if it reads options), `tts-export.js`
-(constraint.model_name → rule.model; replaces/choices same shape),
-`cards-mode.js` effective loadout.
-
-Browser test (signed in, `scripts/verify/wargear-rules.mjs` using `_lib.mjs`
-`login`): Plague Marines at 10 and at 7 models asserting the caps in the
-table below by pressing + past the limit; Intercessor Squad (Sergeant
-exclusive choices, grenade launcher per 5); Necron Warriors (any number);
-one vehicle (Leman Russ: hunter-killer missile add, sponsons). Expected at
-10 Plague Marines (1 Champion + 9 Plague Marines, every model boltgun +
-plague knives):
+Expected caps at 10 Plague Marines (1 Champion + 9 Plague Marines, every model
+boltgun + plague knives); the table is the fixture of
+`scripts/verify/wargear-rules.mjs` and `wargear-rules-unit.mjs`:
 
 | rule | cap |
 |---|---|
@@ -144,13 +145,17 @@ plague knives):
 
 At 7 models every "per 5" cap is 1 (floor(7/5) = 1), heavies 2.
 
-## 4. Ownership
+## 4. Readers of `wargearProfile`
 
-- **W-P (Opus)**: `pipeline/wargear-rules.mjs`, the `wargearProfile()` changes in `pipeline/build.mjs`, `pipeline/tests/wargear-rules.test.mjs`, `pipeline/validate.mjs` category, `pipeline/schema/faction.schema.json` (rules/unparsed; options removed), `docs/DATASET.md` §wargearProfile. Nothing in `js/`.
-- **W-C (Opus)**: `js/app/wargear-picker.js`, `js/app/entry-rehydrate.js`, `js/app/tts-export.js`, `js/army.js` (only if it reads options), `js/ui/cards-mode.js` effective-loadout call, `scripts/verify/wargear-rules.mjs`, `docs/UI.md` picker section. Works against a hand-written fixture profile for Plague Marines (write it from §1 and the rules table into the test script's `FIXTURE`) until the dataset carries rules. Nothing in `pipeline/`.
-- Session: dataset rebuild/approve, signed-in browser runs, release.
+`js/app/wargear-picker.js` (inventory, warnings), `js/app/entry-rehydrate.js`
+(migration, §5/§6 loadout upgrade), `js/army.js` (`setLoadout`,
+`getEntryCopyWargearPts`), `js/app/tts-export.js` (allocates the loadout to
+models), `js/ui/cards-mode.js` (effective loadout), `js/ui/army-list.js`
+(warning badge), `js/ui/detail.js`, `js/storage.js` (loadout slot in army
+codes). The picker still accepts a legacy `options[]` profile and maps it onto
+the rule shape; the dataset no longer emits one.
 
-## 5. Inventory v2 — counts, not swaps (owner decision 2026-11-03, supersedes §3's hard caps)
+## 5. Inventory v2 — counts, not swaps (owner decision; the picker warns, it never caps)
 
 "Set the weapon pick to not limit the weapon selections but warn if they
 appear over the limit. People will need to manually lower their amount of
@@ -183,7 +188,7 @@ default guns. Truly a full inventory of guns."
      what another default swaps into (Crisis Fireknife: plasma rifle ⇄
      missile pod, so 2 plasma rifles a model is legal), D's extras sit in
      the other default's slot, so D's own slot counts min(count(D),
-     default(D)) — otherwise one extra is charged to both slots (2026-11-13).
+     default(D)) — otherwise one extra is charged to both slots.
   2. *Cap*: for each non-default item X, extras(X) = count(X) − default(X);
      allowed(X) = Σ cap(rule) over rules whose choices include X
      (per_n → floor(size/n)×max, fixed → max or the model count, any → the
@@ -218,7 +223,7 @@ default guns. Truly a full inventory of guns."
   `loadout`; an old-format entry migrates to the same loadout; TTS export
   NO_POST run allocates 7 flayers + 3 reapers over 10 Warriors.
 
-## 6. Per-model-type blocks (owner 2026-11-03)
+## 6. Per-model-type blocks (owner decision)
 
 "There needs to be options for all the different types of models in a
 unit. There's only one entry for plasma gun, so there's no way to say I want

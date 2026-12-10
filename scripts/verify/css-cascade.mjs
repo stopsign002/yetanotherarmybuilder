@@ -1,5 +1,5 @@
 // css-cascade.mjs — computed-style capture + selector co-match map (contract:
-// docs/CSS-REORG-2026-10-31.md §3). Run:
+// docs/CSS.md, Proving a CSS change). Run:
 //   browse.sh run scripts/verify/css-cascade.mjs <outdir>
 // Env (forward with BROWSE_ENV): CSS_FROM (e.g. /out/candidate), THEMES, WIDTHS, STATES.
 // Read-only against the live site; signs in as nobody. NEVER page.waitForFunction.
