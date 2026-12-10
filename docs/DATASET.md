@@ -289,6 +289,7 @@ app/pipeline/
   extract/app-fetch.py             host python3 (stdlib, run with -I): download + store the dump   [W2]
   extract/app.mjs                  stored dump → work/gdc.json, GDC record shape                   [W1]
   tests/app-parity.mjs             the parity harness (11.6)                                        [W1]
+  tests/markup-dryrun.mjs          cleanMarkup over every stored dump's English text (11.4 Markup)
   app-parity-accepted.json         reviewed, reasoned differences (11.6)                            [W1]
 ~/sites/base/yaab-data/
   bin/apkeep                       pinned binary (sources.json app.apkeep: url + sha256)
@@ -377,6 +378,28 @@ app: { package, appVersion, dataVersion, sha256, fetchedAt, source, lastCheck }
   963–995) is the one English string it touches. A rule like this must stay
   generic and be dry-run over every stored dump's English text; a per-string
   fix is a corrections layer and is not allowed.
+- **Markup** (2026-12-10). GW writes rule text in two markups, the
+  older markdown form (`**NECRONS**`, `\n■ item`) and HTML (`<k>NECRONS</k>`,
+  `<ul><li>item</li></ul>`), and moves strings between them from one data
+  version to the next (1008 moved dozens, among them Reanimation Protocols).
+  `gdc.json` keeps GW's text as it is (parity with GDC needs that);
+  `build.mjs cleanMarkup` renders the HTML **into the markdown form**, so a
+  string reads the same whichever markup GW used: `<k>x</k>` → `**X**`
+  (upper case and bold, as the markdown writes keywords); `<b>` → `**…**`
+  (nested spans, or spans with only spaces between, make one; edge whitespace
+  moves outside); each `<li>` → its own line `■ ` (`◦ ` in a nested list), with
+  no blank lines between items and the source's blank line before or after a
+  list kept; `<br>` → a line break; every other tag is dropped. Single-`*`
+  emphasis is dropped before the HTML becomes `**`. Every text field reaches
+  the dataset through `cleanMarkup` (`C`, `plainText`, `listLines`,
+  `composeRuleText`, and `leaderTargets`, which reads the rendered form), so a
+  new path must use it too. (Until 2026-12-10 `<k>` became upper case without
+  bold and `<li>` only a line break, so a string GW moved to HTML lost its bold
+  keywords and its bullets and broke the cards guard; the rule was changed for
+  both markups, which re-renders HTML strings at every data version.) A change
+  to `cleanMarkup` is dry-run over every stored dump's English text with
+  `tests/markup-dryrun.mjs` (exit 1 on a tag or placeholder left, or an
+  unpaired `**` added).
 
 `build.mjs` gains only: `GDC_JSON=<path>` (env) to read a `gdc.json` from
 somewhere other than `WORK/gdc.json`, and `manifest.sources.app` = the `app`

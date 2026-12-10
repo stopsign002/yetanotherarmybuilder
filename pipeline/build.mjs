@@ -83,17 +83,60 @@ const CORE_ABILITY_RE = /^(Deadly Demise|Deep Strike|Feel No Pain|Fights First|F
 
 // ── text helpers (mirror js/gdc.js so text renders the same) ─────────────────
 export const en = (v) => (v == null ? '' : typeof v === 'string' ? v : (typeof v === 'object' ? (v.en || '') : String(v)));
+// GW writes the same rule text in two markups: the older markdown form
+// (`**NECRONS**`, `\n■ item`) and HTML (`<k>NECRONS</k>`, `<ul><li>item</li></ul>`),
+// and moves strings from one to the other between data versions (1008 moved
+// dozens). The HTML is rendered INTO the markdown form, so a string reads the
+// same whichever markup GW used (DATASET.md §11.4, "Markup"):
+//   <k>x</k>  → **X** (a keyword: upper case and bold, as GW's markdown writes it)
+//   <b>x</b>  → **x**; nested bold, or bold spans with only spaces between, make
+//               one `**…**`, and
+//               whitespace at a span's edge moves outside it (`**hidden** unit`)
+//   <li>      → its own line, `■ ` (`◦ ` inside a nested list); whitespace and
+//               blank lines between list items close up; a blank line in the
+//               source before or after a list is kept
+//   <br>      → a line break; every other tag is dropped.
+// Single-`*` emphasis in the source is dropped first, as before.
+// Control characters \u0001-\u0004 are the placeholders, so the input's own
+// control characters are stripped first.
+const BOLD_TAGS = new Set(['b', 'k', 'strong']);
+function htmlToMarkdown(s) {
+  let depth = 0; let bold = 0;
+  return s
+    .replace(/<k\b[^>]*>([\s\S]*?)<\/k>/gi, (_m, x) => '<k>' + x.replace(/(^|>)([^<]*)/g, (_n, a, t) => a + t.toUpperCase()) + '</k>')
+    .replace(/<(\/?)([a-z]+)\b[^>]*>/gi, (m, close, name) => {
+      const t = name.toLowerCase();
+      if (t === 'ul' || t === 'ol') { depth = Math.max(0, depth + (close ? -1 : 1)); return '\u0002'; }
+      if (t === 'li') return close ? '\u0002' : '\u0001' + (depth > 1 ? '◦ ' : '■ ');
+      if (t === 'br') return '\n';
+      if (BOLD_TAGS.has(t)) {
+        if (!close) return bold++ === 0 ? '\u0003' : '';
+        return bold > 0 && --bold === 0 ? '\u0004' : '';
+      }
+      return m;
+    })
+    // an unclosed bold span ends with the string
+    .replace(/$/, () => (bold > 0 ? '\u0004' : ''))
+    // bold: adjacent spans merge, edge whitespace moves outside, empty spans go
+    .replace(/\u0004([ \t]*)\u0003/g, '$1')
+    .replace(/\u0003(\s*)\u0004/g, '$1')
+    .replace(/\u0003(\s*)/g, '$1**').replace(/(\s*)\u0004/g, '**$1')
+    // lists: list-end markers followed by an item vanish (the item makes its line)
+    .replace(/\u0002[\s\u0002]*(?=\u0001)/g, '')
+    // whitespace before an item → one line break (two if the source had a blank line)
+    .replace(/[ \t\n]*\u0001/g, (w) => ((w.match(/\n/g) || []).length >= 2 ? '\n\n' : '\n'))
+    // the end of a list → a line break (two if the source had a blank line)
+    .replace(/[ \t]*\u0002[\s\u0002]*/g, (w) => ((w.match(/\n/g) || []).length >= 2 ? '\n\n' : '\n'));
+}
 export function cleanMarkup(s) {
-  return String(s == null ? '' : s)
+  return htmlToMarkdown(String(s == null ? '' : s)
     // eslint-disable-next-line no-control-regex
     .replace(/[\x00-\x08\x0b\x0c\x0e-\x1f\x7f]/g, '')
-    .replace(/<k>([\s\S]*?)<\/k>/gi, (_m, x) => x.toUpperCase())
-    .replace(/<b>([\s\S]*?)<\/b>/gi, '**$1**')
-    .replace(/<br\s*\/?>/gi, '\n')
-    .replace(/<\/li>\s*/gi, '\n')
-    .replace(/<[^>]+>/g, '')
-    .replace(/\*(?!\*)([^*\n]+?)\*(?!\*)/g, '$1')
     .replace(/\r\n?/g, '\n')
+    // single-`*` emphasis is dropped BEFORE the HTML becomes `**`, so a
+    // footnote `*` after a <b> span cannot pair with half of its `**`
+    .replace(/\*(?!\*)([^*\n]+?)\*(?!\*)/g, '$1'))
+    .replace(/<[^>]+>/g, '')
     .replace(/[ \t]+\n/g, '\n')
     .replace(/\n{3,}/g, '\n\n')
     .trim();
@@ -105,8 +148,10 @@ function listLines(v) {
   return items.flatMap((s) => s.split(/\n|(?:\s*■\s*)/)).map((s) => s.trim())
     .filter((s) => s && s.toLowerCase() !== 'none');
 }
+// Leader text in either markup: GW's HTML (`<ul><li><k>X</k></li>`) is
+// rendered to the markdown form (`■ **X**`) first, so both read the same.
 function leaderTargets(v) {
-  const s = en(v); if (!s) return [];
+  const s = cleanMarkup(en(v)); if (!s) return [];
   const out = []; const re = /\*\*([^*]+?)\*\*/g; let m;
   while ((m = re.exec(s))) { const n = m[1].replace(/\s+/g, ' ').trim(); if (n) out.push(n); }
   if (!out.length && /■/.test(s)) s.split(/\s*■\s*/).slice(1).forEach((x) => { const t = x.replace(/\s+/g, ' ').trim(); if (t) out.push(t); });
