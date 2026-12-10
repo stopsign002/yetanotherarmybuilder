@@ -25,8 +25,9 @@ browser ──► Caddy (yaab.thewheeliebois.com)
   IIFEs that attach to namespace globals (`window.App`, `window.UI`, ...);
   feature modules register through `App.hooks`. Structure: `docs/ARCHITECTURE.md`.
 - **Game data** is one JSON file per faction under `data/dataset/current/`,
-  built by `pipeline/` from GW's own app data (via Game Datacards), GW's
-  Munitorum Field Manual site, and a pinned 40kdc snapshot.
+  built by `pipeline/` from GW's own app data (the database dump inside the
+  Warhammer 40,000 app, which the pipeline downloads and extracts itself),
+  GW's Munitorum Field Manual site, and a pinned 40kdc snapshot.
   `js/data/dataset-loader.js` fetches it on every load. The directory is
   gitignored and generated. Contract: `docs/DATASET.md`.
 - **Accounts** are yaab's own (username + password + recovery code; an admin

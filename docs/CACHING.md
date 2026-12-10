@@ -96,8 +96,8 @@ Registration is fire-and-forget (`js/app/sw-register.js`, on `window.load`, with
    `ETag` differs, to avoid rewriting the whole shell to disk on every load.
 4. **`/api/` and `/data/` are never touched.** `/api` is user data behind an
    auth cookie. `/data` holds the generated dataset (`/data/dataset/*`) and the
-   GDC snapshot the pipeline reads. Because the worker never intercepts
-   `/data/`, an approve or rollback shows on the very next load with no
+   frozen GDC snapshot the pipeline keeps as a fallback. Because the worker
+   never intercepts `/data/`, an approve or rollback shows on the very next load with no
    `VERSION` bump, and `?data=candidate:<id>` can never be served stale. The
    flip side: game data is not available offline, so a first offline visit has
    no data. `js/data/*` is under `/js/`, not `/data/`, so it **is** cached (the

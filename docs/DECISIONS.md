@@ -12,10 +12,19 @@ the topic docs; this file only records why it is not the old way.
   until 2026-10-31; changed because corrections could live in three places with
   the later one silently winning, the validator checked shape but not values,
   and every deploy was a ~13 MB commit.)
-- We take GDC and the MFM as primary for every faction, with 40kdc only as a
-  pinned snapshot for what GDC has no structured form of. (Was 40kdc primary
+- We take GW's app data (below) and the MFM as primary for every faction, with
+  40kdc only as a pinned snapshot for what the app records have no structured
+  form of. (Was 40kdc primary
   with GDC as a per-faction overlay until 2026-10-31; changed because 40kdc lags
   codex drops by weeks and carried 10th-edition leftovers.)
+- We extract GW's app data ourselves (`pipeline/extract/app-fetch.py` downloads
+  the app package, `extract/app.mjs` turns its `assets/dump.json` into the same
+  GDC-shaped records; `sources.json` `primary: "app"`), keeping the GDC
+  snapshot only as the `--source gdc` fallback and parity oracle. (Was GDC's
+  published conversion, read from a committed snapshot, until 2026-12-10;
+  changed because the dump is the source GDC and 40kdc both derive from, GDC is
+  one maintainer's unpublished converter that hand-edits GW's text, and nothing
+  refreshed yaab's snapshot, so new data versions never reached a candidate.)
 - We have no corrections layer; `pipeline/aliases.json` only joins names.
   (Was stat/text/points override files plus hand maps in the adapter until
   2026-10-31; changed because hand-patched values drift from GW's data and hide
