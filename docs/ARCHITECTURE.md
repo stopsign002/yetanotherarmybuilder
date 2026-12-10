@@ -39,7 +39,7 @@ file an IIFE that attaches to a namespace global.
 | `pipeline/` | The v2 data pipeline: Node `.mjs` extractors run in Docker, `extract/mfm.py` on the host, CLI `pipeline/yaab-data`. In git, hidden by Caddy under `/pipeline/*`. Contract: `docs/DATASET.md`. |
 | `data/dataset/` | **Generated, gitignored, served.** `current/<factionId>.json` + `manifest.json`, `candidate/<id>/`, `previous/<ts>-<id>/` (last 5 approved; `rollback <n>` counts from the newest). Written only by `yaab-data`; never hand-edit. |
 | `data/gdc/` | The GDC snapshot the pipeline reads; not used by the browser. |
-| `scripts/` | `stamp-assets.mjs` (cache-bust stamper), `play-e2e.mjs`, `pwa-check.mjs`, and `scripts/verify/*` headless-browser checks and CSS tooling, all driven by `~/sites/base/browser/browse.sh run`. |
+| `scripts/` | `stamp-assets.mjs` (cache-bust stamper), `play-e2e.mjs`, `pwa-check.mjs`, `app-channel-scan.py` (GW app data-channel scan, `docs/DATASET.md` §11), and `scripts/verify/*` headless-browser checks and CSS tooling, all driven by `~/sites/base/browser/browse.sh run`. |
 | `docs/` | These docs. |
 
 ## Data flow

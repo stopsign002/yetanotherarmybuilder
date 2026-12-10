@@ -86,6 +86,7 @@ BROWSE_ENV="FIXTURE_USER FIXTURE_PASS" ~/sites/base/browser/browse.sh run script
 | `scripts/verify/wargear-rules.mjs`, `wargear-rules-unit.mjs` | Wargear inventory UI; the warning engine in node against `data/dataset/current/` (`docs/WARGEAR-RULES.md` §5/§6) |
 | `scripts/verify/tts-export.mjs` | Tabletop Simulator export, node only (`docs/TTS-EXPORT.md` §2) |
 | `scripts/verify/dataset-parity.mjs` | Live dataset vs a candidate, in the browser (`docs/DATASET.md` §9) |
+| `scripts/app-channel-scan.py <package.xapk>` | Static scan of a GW app release for a runtime data channel (host python, no browser; `docs/DATASET.md` §11) |
 | `scripts/verify/css-order-check.py`, `css-cascade.mjs`, `css-cascade-diff.mjs` | A CSS move changed nothing (`docs/CSS.md`) |
 | `pipeline/yaab-data validate <id>` | Schema, invariants and parity of a data candidate |
 

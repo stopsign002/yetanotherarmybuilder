@@ -478,6 +478,14 @@ records. Parity at data version 995 is exact: GW's one mismatched tag
 `yaab-data build --source app --app <live app>` run from the worktree
 `~/yaab-worktrees/app-extract` builds a candidate through this path today.
 
+**The app has no runtime data channel** (#141, checked on 2.8.1 / data 995): it
+seeds its database only from the bundled `assets/dump.json`, and its own
+network code covers battles (`api.w40k.apps.warhammer.com/battles/`), roster
+upload, entitlements/subscriptions and sign-in, with no content host. So
+dataslate rules reach the app only in a store release, and a dataslate can
+show in MFM points days before the app path sees its rules. Re-check a new
+release with `python3 -I scripts/app-channel-scan.py <package.xapk>`.
+
 Go-live checklist (owner says go first): merge #135 (it conflicts with main);
 swap in `~/sites/base/yaab-data-daily.sh.staged-app-extract`; add `backup.sh`
 excludes for `sites/base/yaab-data/{app-dumps,bin,scratch}`; mirror both to
