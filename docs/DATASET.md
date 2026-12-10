@@ -609,7 +609,10 @@ had 2.9.0 / data 1008). `fetch-app` then reports `up to date`, `last-check.json`
 stays `ok`, and no mail fires, so watch for a release by hand (an MFM or
 dataslate change that the app path does not show is the usual hint). The
 route is a phone with the app updated from its store: enable Developer
-options → Wireless debugging, `adb pair` / `adb connect` from the host,
+options → Wireless debugging, `adb pair` / `adb connect` from the host
+(`~/android/platform-tools/adb`; the "Pair with pairing code" dialog shows its
+own IP:port, which changes with every new code, and the main screen shows the
+connect port),
 `adb shell pm path com.gamesworkshop.w40k` and **`adb pull` only the
 `base.apk`** it lists (the dump is in the base APK; never install anything
 from the host), then `yaab-data fetch-app --import base.apk --app-version
