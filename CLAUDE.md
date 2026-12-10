@@ -27,7 +27,9 @@ anything under `/api/*`). How it all fits together: `README.md`.
 - **Game data is generated.** `data/dataset/` is gitignored and written only by
   `pipeline/yaab-data`. Never hand-edit it, and never add an override: there is
   no corrections layer. A wrong value is a source or `pipeline/` bug. Going live
-  is a human `pipeline/yaab-data approve <id>`. Contract: `docs/DATASET.md`.
+  is a human `pipeline/yaab-data approve <id>`. The datasheets come from GW's
+  own app data, which `pipeline/extract/` downloads and converts itself; points
+  come from GW's MFM site. Contract: `docs/DATASET.md`.
 
 ## Rules you must not break
 
@@ -65,8 +67,6 @@ anything under `/api/*`). How it all fits together: `README.md`.
 6. **Never open issues or PRs on upstream sources** (40kdc-data, Game
    Datacards). The owner makes upstream contributions by hand. A data error is
    filed here, against `pipeline/`.
-7. **PR #135 (extract GW's app data ourselves) is a draft and not live.** Don't
-   merge it, swap in its staged scripts, or describe it as running.
 
 ## Verifying a change
 

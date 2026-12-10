@@ -4,14 +4,14 @@ The game data is built by `app/pipeline/`, outside the browser and outside git,
 into one JSON file per faction under `app/data/dataset/`. A build produces a
 **candidate**; nothing goes live until a person runs `yaab-data approve`. A
 candidate is reviewed on the live site with `?data=candidate:<id>` (§9). The
-design rationale (why GDC + MFM, why no corrections layer) is in §3 and in
-`docs/DECISIONS.md`.
+design rationale (why GW's own app data + MFM, why no corrections layer) is in
+§3, §11 and `docs/DECISIONS.md`.
 
 This file is the one pipeline doc: unit shape (§1), layout (§2), source
 ownership and the points/attachment rules (§3), intermediate formats (§4), the
 alias table (§5), the validator (§6), the loader (§7), the CLI (§8), parity
 acceptance (§9), the daily job and its couplings (§10), source lineage and the
-pending app extraction (§11). Wargear option rules: `docs/WARGEAR-RULES.md`.
+app extraction that supplies the datasheet records (§11). Wargear option rules: `docs/WARGEAR-RULES.md`.
 
 ## 1. The one output: faction files in the renderer shape
 
@@ -106,7 +106,9 @@ app/pipeline/                      (in git, hidden by Caddy under /pipeline/*)
   sources.json                     pinned inputs: gdc repo+ref+snapshotDir, 40kdc sha, MFM base URL,
                                    core-rules pin (path + md5), 40kdc ability index (path + md5)
   aliases.json                     the only hand file: name joins (see §5)
-  extract/gdc.mjs                  28 GDC files → work/gdc.json
+  extract/gdc.mjs                  28 GDC files → work/gdc.json  (the frozen fallback, `build --source gdc`)
+  extract/app-fetch.py             GW's app package → app-dumps/ (host python3; §11.3)
+  extract/app.mjs                  stored app dump → work/gdc.json, same GDC record shape (§11.4)
   extract/mfm.py                   MFM site → work/mfm.json (name-keyed, no 40kdc)
   extract/dc.mjs                   pinned 40kdc checkout → work/dc.json
   build.mjs                        work/*.json + aliases → candidate
@@ -115,10 +117,12 @@ app/pipeline/                      (in git, hidden by Caddy under /pipeline/*)
   parity.mjs                       dataset-vs-dataset diff (validate.mjs imports it)
   parity-accepted.json             parity FAIL items a person has accepted (§6.5)
   report.mjs                       human diff vs current → report.md (+ mail body)
-  yaab-data                        bash CLI: build | validate | report | approve | rollback | list | preview
+  yaab-data                        bash CLI: build | fetch-app | validate | report | approve | rollback | list | preview
   schema/faction.schema.json       JSON Schema for one faction file
-  tests/                           wargear-rules.test.mjs, wargear-coverage.mjs, fixtures
-app/data/gdc/11th/gdc/             committed GDC snapshot: the default GDC input (see §10 "Known gap")
+  tests/                           wargear-rules.test.mjs, wargear-coverage.mjs, fixtures,
+                                   app-parity.mjs + markup-dryrun.mjs (§11.2)
+app/data/gdc/11th/gdc/             committed GDC snapshot (data 995): the `--source gdc` input and the
+                                   app path's parity oracle (§11.6); nothing refreshes it
 app/data/dataset/                  gitignored, served, generated: never hand-edit
   current/<factionId>.json         what the live app loads
   current/manifest.json
@@ -131,28 +135,39 @@ app/data/dataset/                  gitignored, served, generated: never hand-edi
   checkouts/40kdc-data             the pinned 40kdc checkout (a plain copy carrying a `.sha` file)
   checkouts/abilities-index.json   pinned 40kdc ability-text index (fallback text)
   core-rules.json                  pinned core-rules glossary (Deep Strike, Deadly Demise X, …)
+  app-dumps/, bin/apkeep           stored app data dumps + the pinned downloader (§11.2)
 ```
 
-Candidate id: `YYYYMMDD-HHMM-<gdcDataVersion>-<md5 of the dataset, 8>`.
+Candidate id: `YYYYMMDD-HHMM-<dataVersion>-<md5 of the dataset, 8>`, where the
+data version is `work/gdc.json` `version` (GW's `data_version`, e.g. 1008).
 `manifest.json`: `{ id, builtAt, sources: { gdc: {version, updated, files},
-mfm: {fetched, unitsPriced, wargearPriced}, dc: {sha} }, factions: [{id, name,
-units, detachments}], md5 }`.
+app: {...} (app path only, §11.4), mfm: {fetched, unitsPriced, wargearPriced},
+dc: {sha} }, factions: [{id, name, units, detachments}], md5 }`.
 
 The host has no node: every `.mjs` runs as
 `docker run --rm --user <uid:gid> -v <app>:/app -v ~/sites/base/yaab-data:/work -v <app>/data/dataset:/dataset -w /app/pipeline node:22-slim node <script>`
-(`node_run` in `yaab-data`). `mfm.py` runs with the host `python3` (stdlib only).
+(`node_run` in `yaab-data`). `mfm.py` and `app-fetch.py` run with the host
+`python3` (stdlib only; `app-fetch.py` with `-I`).
 
 ## 3. Source ownership (the builder's only rule)
 
-GDC (GW's own app data, extracted by Game Datacards) and the MFM site (GW's
-official points document) are the primary sources. GDC is what GW's app renders
-from, so upstream GDC is codex-current within a day of a release (yaab builds
-from a committed snapshot of it that is not refreshed automatically: §10, #138); the community-maintained
-40kdc data lags codex drops by weeks and carried 10e leftovers (phantom
-abilities, 10e weapon profiles, stale keywords and leader links, whole
-detachments with the wrong stratagems). 40kdc is therefore a pinned snapshot
-that fills only what GDC has no structured form of (wargear option structure,
-allied rules, force dispositions, game-mode flags).
+GW's own app data and the MFM site (GW's official points document) are the
+primary sources. The app data is GW's database dump shipped inside the
+Warhammer 40,000 app (`assets/dump.json`), which we extract ourselves
+(`extract/app-fetch.py` + `extract/app.mjs`, §11; `sources.json`
+`primary: "app"`). It is what GW's app renders from, so it is codex-current
+with each store release; the community-maintained 40kdc data lags codex drops
+by weeks and carried 10e leftovers (phantom abilities, 10e weapon profiles,
+stale keywords and leader links, whole detachments with the wrong
+stratagems). 40kdc is therefore a pinned snapshot that fills only what the app
+records have no structured form of (wargear option structure, allied rules,
+force dispositions, game-mode flags).
+
+`app.mjs` writes the app data in **Game Datacards' record shape** (GDC was the
+community converter yaab read before §11), so in this table and below "GDC"
+means those GDC-shaped records in `work/gdc.json`, field names included.
+`yaab-data build --source gdc` fills the same file from the frozen GDC snapshot
+instead; the builder cannot tell which source it read.
 
 | Field group | Owner | Fallback / cross-check |
 |---|---|---|
@@ -299,10 +314,12 @@ Contract: `docs/WARGEAR-RULES.md` (§1 rule shape). Built in `build.mjs`
 
 `work/gdc.json`: `{ version, updated, factions: { "<gdc file id>": { file, name,
 datasheets: [raw GDC datasheet with `_slug`], stratagems, enhancements,
-detachments, rules } } }` — raw GDC records, plus a `_slug` (lower-kebab of the
-English name) on every record. No reshaping beyond that. The default input is
-the committed snapshot `data/gdc/11th/gdc/<file>.json`; `extract/gdc.mjs --from
-remote` fetches `sources.json` `gdc.rawBase` instead (§10 "Known gap").
+detachments, rules } } }` — GDC-shaped records, plus a `_slug` (lower-kebab of
+the English name) on every record. No reshaping beyond that. On the app path
+`extract/app.mjs` writes it from the newest stored dump, with the extra
+top-level keys of §11.4. With `--source gdc`, `extract/gdc.mjs` writes it from
+the committed snapshot `data/gdc/11th/gdc/<file>.json` (`--from remote` fetches
+`sources.json` `gdc.rawBase` instead).
 
 `work/mfm.json`: `{ fetched, pages: n, units: { "<mfm faction slug>|<mfm unit
 name>": { points: [{cost, models, unit_count_min, unit_count_max}], items:
@@ -366,8 +383,9 @@ A GW rename that no alias bridges shows up as missing data, not wrong data.
    `node validate.mjs <id> --write-accepted` regenerates that file from a
    candidate's FAIL items and is for a reviewed cutover only, never the daily
    run.
-6. Freshness: GDC `compatibleDataVersion` and MFM `unitsPriced` not lower than
-   the current manifest's; the pinned core-rules glossary loaded and matches its
+6. Freshness: the data version (`sources.gdc.version`: GW's `data_version` on
+   the app path, GDC's `compatibleDataVersion` on the gdc path) and MFM
+   `unitsPriced` not lower than the current manifest's; the pinned core-rules glossary loaded and matches its
    `sources.json` md5.
 
 ## 7. Loader (browser)
@@ -386,12 +404,18 @@ with `no-cache`, so an approve is visible on the next load.
 
 ## 8. CLI (`app/pipeline/yaab-data`)
 
-`build` (extract all → build → candidate dir, prints id) · `validate <id>` ·
-`report <id>` (writes `report.md`; `--mail` sends it via the mailer only when
-the candidate differs from current) · `approve <id> [--force]` (refuses unless
-the candidate's `report.json` is ok; copies current → `previous/`, candidate →
-`current/` atomically under a lock, prunes `previous/` to 5) · `rollback [<n>]`
-(1 = newest previous; the replaced current is kept in `previous/`) · `list` ·
+`build [--source app|gdc]` (extract all → build → candidate dir, prints id;
+`--source` defaults to `sources.json` `primary`, which is `app`; `app` runs
+`fetch-app` first, and a failed fetch is a WARN, the build continuing from the
+newest stored dump, §11.7; `gdc` reads the frozen GDC snapshot) ·
+`fetch-app [--check] [--version X.Y.Z] [--import PATH [--app-version V]]`
+(download and store GW's app data dump, or import a package from disk, §11.3) ·
+`validate <id>` · `report <id>` (writes `report.md`; `--mail` sends it via the
+mailer only when the candidate differs from current) · `approve <id> [--force]`
+(refuses unless the candidate's `report.json` is ok, `--force` overriding after
+the review in §9; copies current → `previous/`, candidate → `current/`
+atomically under a lock, prunes `previous/` to 5) · `rollback [<n>]` (1 =
+newest previous; the replaced current is kept in `previous/`) · `list` ·
 `preview <id>` (prints the URL). `--app <path>` selects the tree whose
 `data/dataset/` is read and written: `approve` and `rollback` default to the
 live app (`~/sites/sites/yetanotherarmybuilder/app`), every other command to
@@ -401,20 +425,31 @@ script lives in.
 ## 9. Parity acceptance (reviewing a candidate)
 
 A candidate is acceptable when it has zero un-waived items in the FAIL
-categories of §6.5 and every LISTED item is attributed to GDC or MFM being the
-owner (a GDC wording change, an MFM price move). Then it is loaded on the live
-site with `?data=candidate:<id>` (`yaab-data preview <id>` prints the URL) and
-compared with current in the browser on a fixed set of armies
+categories of §6.5 and every LISTED item is attributed to the app data or MFM
+being the owner (a GW wording change, an MFM price move). Then it is loaded on
+the live site with `?data=candidate:<id>` (`yaab-data preview <id>` prints the
+URL) and compared with current in the browser on a fixed set of armies
 (`scripts/verify/dataset-parity.mjs`, `CANDIDATE=<id>`) before approving. Part 2
 of that script writes to the fixture account, so it signs in once per origin
 (login gate: `docs/AUTH-GATE.md`).
 
+**FAIL items that are GW's own errata.** A dataslate or FAQ that removes an
+ability or a weapon shows up as `ability-missing` / `weapons-lost`, which are
+FAIL categories. Check each one against GW's errata, which the same dump
+carries in its `faq` table (`localisations.en.errataHeader` / `errataText`,
+e.g. `zcat <dump>.json.gz | jq '.data.faq[] | .localisations.en'`). When every
+FAIL item matches an erratum, approve with `yaab-data approve <id> --force`;
+an item no erratum explains is a pipeline bug and blocks the approve. Do not
+add such items to `parity-accepted.json`: once approved they are the new
+current and stop showing.
+
 ## 10. Daily job and couplings
 
 `~/sites/base/yaab-data-daily.sh` runs from cron at 05:25 UTC. It holds
-`~/sites/base/.yaab-data.lock` (a second run skips), then: `yaab-data build` →
-discard the candidate silently when its md5 (the last id segment) equals
-current's → `validate` → the **cards guard** (`~/sites/sites/cards/scripts/check-dataset.sh
+`~/sites/base/.yaab-data.lock` (a second run skips), then: `yaab-data build`
+(app source: fetch the newest app package first, §11.7) → discard the
+candidate silently when its md5 (the last id segment) equals current's →
+`validate` → the **cards guard** (`~/sites/sites/cards/scripts/check-dataset.sh
 <candidate dir>`, informational: its output is appended to `report.md` under
 `## Cards`) → `report` → mail. The mail goes out only when the candidate
 differs from current, subject `[yaab data] candidate <id>: …`, prefixed
@@ -422,6 +457,16 @@ differs from current, subject `[yaab data] candidate <id>: …`, prefixed
 **The job never approves.** Not approving is the pause; there is no freeze file.
 Log: `~/sites/base/yaab-data.log`; a failed build logs `BUILD FAILED`.
 `YAAB_DATA_NO_MAIL=1` writes `report.md` without mailing.
+
+**App-source staleness mail.** An unchanged candidate is discarded without
+mail, so a dead download source would otherwise be silent. Whether or not the
+candidate changed, the job then reads `~/sites/base/yaab-data/app-dumps/last-check.json`;
+when its `failingSince` is 3 or more days old it mails `[yaab data] APP SOURCE
+UNREACHABLE since <date>` on day 3 and every 7th day after (at most once a
+day, remembered in `app-dumps/.stale-mailed`); with `YAAB_DATA_NO_MAIL=1` it
+logs `would mail:` instead. No file, or `ok: true`, means nothing happens.
+This does **not** catch APKPure lagging a store release (§11.3): the check
+succeeds, it just lists an older version.
 
 Couplings (each breaks silently if the pipeline moves):
 
@@ -432,7 +477,9 @@ Couplings (each breaks silently if the pipeline moves):
 - Backup: `data/dataset` is not in git and not in the config tarball; the
   media leg is its only copy (`MEDIA_GLOBS` in `~/sites/base/backup.env`
   carries `app/data/dataset/current`, uploaded with `rclone copy`). `previous/`
-  and `candidate/` have no off-box copy.
+  and `candidate/` have no off-box copy. `backup.sh` excludes
+  `yaab-data/{app-dumps,bin,scratch}`: the stored dumps are not backed up,
+  and every one except an `import` can be downloaded again as `app@version`.
 - The cards site serves the approved dataset from yaab's tree at
   `/data/dataset/*`, so **approve and rollback change what cards shows too**;
   `~/sites/sites/cards/scripts/drift-check.sh` (05:40) files issues when yaab
@@ -440,13 +487,7 @@ Couplings (each breaks silently if the pipeline moves):
 - Caddy serves `/data/dataset/*` with `no-cache` and hides `/pipeline/*`
   (`~/sites/base/conf.d/yetanotherarmybuilder.caddy`).
 
-**Known gap (issue #138).** `extract/gdc.mjs` defaults to `--from snapshot`,
-reading the committed `app/data/gdc/11th/gdc/` copy, and neither `yaab-data
-build` nor the daily job passes `--from remote` or refreshes that copy. A new
-GDC data version therefore never reaches a candidate until someone updates the
-snapshot by hand.
-
-## 11. Source lineage; pending app extraction (PR #135, not live)
+## 11. App extraction: GW's app data as the datasheet source
 
 **Only three independent lineages exist for 11e data**: (1) GW's official app
 dump (`com.gamesworkshop.w40k` `assets/dump.json`) → GDC, 40kdc-data,
@@ -455,28 +496,32 @@ voice, not two); (3) Wahapedia's hand-curated 11e data (independence probable,
 not proven; its CSV export is genuine 11e, earlier exports were 10e). GW's MFM
 site and faction-pack PDFs sit above all three. Consequences: GDC agreeing with
 40kdc is NOT corroboration (same source, a GW-side error is invisible to both);
-right after a codex drop GDC updates within a day while the community sources
-lag for weeks, so their agreement with the old values proves nothing; GDC
-datasheets are matched by normalised name, so a GW rename shows up as missing
-data, not wrong data. **In use:** GDC + MFM are primary, 40kdc is a pinned
-snapshot (`pipeline/sources.json`), BSData is not used.
+right after a codex drop the app data updates with the store release while the
+community sources lag for weeks, so their agreement with the old values proves
+nothing; datasheets are matched by normalised name, so a GW rename shows up as
+missing data, not wrong data.
+
+**In use:** GW's app dump, extracted by us, plus MFM are primary; 40kdc is a
+pinned snapshot (`pipeline/sources.json`); BSData is not used (the whole GitHub
+org 404s since 2026-11). Game Datacards (GDC), one maintainer's
+unpublished converter of the same dump, is not read on the daily path: its
+committed snapshot (data 995) stays as the `--source gdc` fallback and as the
+parity oracle that proved our extraction (§11.6). We read the dump directly
+because it is the source GDC and 40kdc both derive from; because GDC's mapping
+is unpublished, so it cannot be checked, and it hand-edits GW's text (it
+hand-fixed `+1<b>S</s>`, §11.4); and because yaab's copy of GDC was a committed
+snapshot that nothing refreshed (#138), so a new data version never reached a
+candidate.
+
+The extraction is a **drop-in**: nothing downstream of `work/gdc.json`
+changes. At data version 995 the dataset built from our extraction equals the
+dataset built from the GDC snapshot exactly. Since 2026-12-10 the live dataset
+comes from this path (first approved: `20261210-1353-1008-cb52d750`, app 2.9.0,
+data 1008).
 
 **Unit ids come from `data/dataset/current/`.** A build in a tree with no
 `current/` (a fresh worktree) slugs 7 Custodes ids differently and looks like a
 regression; test against a copy of the real `current/`.
-
-### Pending — not live (PR #135, branch `app-extract`, draft)
-
-Own pipeline replacing GDC: `apkeep` (APKPure, `-o acknowledge_dangers=true`;
-the package is never run) → `.xapk` → base APK → `assets/dump.json` (plain
-JSON, 131 tables, `metadata.data_version`; app release = data version, old
-versions stay downloadable as `app@version`) → `extract/app.mjs` → GDC-shaped
-records. Parity at data version 995 is exact: GW's one mismatched tag
-(`+1<b>S</s>`, which GDC hand-fixed) is repaired by a generic markup rule in
-`app.mjs` (branch DATASET.md §11.4). The dump store
-`~/sites/base/yaab-data/app-dumps` is seeded (2.6.0–2.8.1, data 946–995), and
-`yaab-data build --source app --app <live app>` run from the worktree
-`~/yaab-worktrees/app-extract` builds a candidate through this path today.
 
 **The app has no runtime data channel** (#141, checked on 2.8.1 / data 995): it
 seeds its database only from the bundled `assets/dump.json`, and its own
@@ -486,10 +531,215 @@ dataslate rules reach the app only in a store release, and a dataslate can
 show in MFM points days before the app path sees its rules. Re-check a new
 release with `python3 -I scripts/app-channel-scan.py <package.xapk>`.
 
-Go-live checklist (owner says go first): merge #135 (it conflicts with main);
-swap in `~/sites/base/yaab-data-daily.sh.staged-app-extract`; add `backup.sh`
-excludes for `sites/base/yaab-data/{app-dumps,bin,scratch}`; mirror both to
-server-cron; update the site CLAUDE.md and `~/sites/CLAUDE.md`.
-Follow-ups: #131 native build from the tables, #132 core rules from the dump,
-#133 signature check + second source, #134 `scripts/verify/dataset-parity.mjs`
-part 2 and the login gate.
+### 11.1 What the app ships
+
+The release package of `com.gamesworkshop.w40k` (an `.xapk`: a zip of split
+APKs; the base APK is `<package>.apk`) carries `assets/dump.json` in plain
+JSON, ~36 MB: `{ metadata: { data_version }, data: { <table>: [rows] } }`, a
+relational dump of 131 tables (datasheet, miniature, wargear_item_profile,
+datasheet_ability, detachment, stratagem, enhancement, unit_composition,
+wargear_option_group, loadout_choice_set, datasheet_bodyguard_group,
+allied_faction, …). Text sits in each row's `localisations: { en: {...}, de:
+… }`. No decompiling: two nested unzips. App releases map 1:1 to data versions
+(2.6.0=946, 2.7.0=963, 2.7.1=972, 2.8.0=981, 2.8.1=995, 2.9.0=1008); the
+GDC snapshot `app/data/gdc/11th/gdc/` says `compatibleDataVersion` 995.
+
+The package is **untrusted input**: it is never installed, never executed,
+never unpacked to disk beyond `dump.json`, and the downloaded file is deleted
+after extraction.
+
+### 11.2 Layout
+
+```
+app/pipeline/
+  extract/app-fetch.py             host python3 (stdlib, run with -I): download + store the dump
+  extract/app.mjs                  stored dump → work/gdc.json, GDC record shape
+  tests/app-parity.mjs             the parity harness (11.6)
+  tests/markup-dryrun.mjs          cleanMarkup over every stored dump's English text (11.4 Markup)
+  app-parity-accepted.json         reviewed, reasoned differences (11.6)
+~/sites/base/yaab-data/
+  bin/apkeep                       pinned binary (sources.json app.apkeep: url + sha256)
+  app-dumps/index.json             { package, dumps: [entry] }
+  app-dumps/dump-<dataVersion>-<sha256[:8]>.json.gz
+  app-dumps/last-check.json        { checkedAt, ok, newestListed, error, failingSince }
+```
+
+Index entry: `{ appVersion, versionCode, dataVersion, file, sha256, bytes,
+fetchedAt, source }` — `sha256`/`bytes` are of the **uncompressed** dump;
+`source` is `apk-pure` or `import`. Dumps are kept forever (10 MB each; the
+history is our change feed). Identical content under two app versions is one
+file and two entries. The store is seeded with 2.6.0–2.8.1 (data 946–995,
+downloaded) and 2.9.0 (data 1008, imported from a phone).
+
+### 11.3 `extract/app-fetch.py`
+
+```
+app-fetch.py --store DIR [--bin DIR] [--check] [--version X.Y.Z] [--import PATH [--app-version V]]
+```
+
+1. Ensure `<bin>/apkeep` (default bin: `<store>/../bin`): download
+   `sources.json app.apkeep.url` when missing, verify `sha256`, chmod. A
+   mismatch is fatal and leaves nothing behind.
+2. `apkeep -l -a <package> -d apk-pure` → newest version (numeric sort on the
+   dotted parts). `--version` overrides.
+3. Newest already in the index → `app: up to date (app V, data N)`, exit 0.
+   `--check` stops here either way and prints what it would fetch.
+4. Otherwise download into a fresh temp dir (`-o acknowledge_dangers=true`;
+   the danger is a tampered package, which is why nothing in it is ever run),
+   read the outer zip → base APK → `assets/dump.json` **in memory** (also
+   accept a plain `.apk`). Reject unless: it parses, `metadata.data_version` is
+   an int, `data` has ≥ 100 tables, `data.datasheet` ≥ 900 rows, size ≥ 20 MB.
+   A rejected dump is never stored (exit 4).
+5. Write the `.json.gz` (gzip mtime 0) and `index.json` atomically (tmp +
+   rename), delete the package, print one line:
+   `app: stored data N (app V, sha XXXXXXXX)`.
+6. `--import PATH` takes an `.xapk`, `.apk` or bare `dump.json` from disk
+   through the same validation; `source: "import"` (pass `--app-version V`
+   when the file does not say). An import, good or bad, leaves
+   `last-check.json` alone: it says nothing about the download source.
+7. Every run rewrites `last-check.json`. `failingSince` is the time of the
+   first failure of the current streak, `null` when `ok`. Network or
+   download-source failure: exit 3; a failed apkeep sha256 pin or a store that
+   belongs to another package: exit 5. Stdout carries the one summary line;
+   everything else goes to stderr.
+
+**When APKPure lags a store release.** APKPure can list an older version for
+days after GW ships one (on 2026-12-10 it still listed 2.8.1 while the stores
+had 2.9.0 / data 1008). `fetch-app` then reports `up to date`, `last-check.json`
+stays `ok`, and no mail fires, so watch for a release by hand (an MFM or
+dataslate change that the app path does not show is the usual hint). The
+route is a phone with the app updated from its store: enable Developer
+options → Wireless debugging, `adb pair` / `adb connect` from the host,
+`adb shell pm path com.gamesworkshop.w40k` and **`adb pull` only the
+`base.apk`** it lists (the dump is in the base APK; never install anything
+from the host), then `yaab-data fetch-app --import base.apk --app-version
+<V>` and delete the pulled file. The next build uses it as the newest dump.
+
+### 11.4 `extract/app.mjs`
+
+```
+node extract/app.mjs [--dump PATH(.json|.json.gz)] [--store /work/app-dumps] [--out /work/work/gdc.json]
+```
+
+Default dump: the index entry with the highest `dataVersion` (ties: newest
+`fetchedAt`). Output is **exactly** the `work/gdc.json` of §4 as `gdc.mjs`
+writes it: same top-level keys, the same 28 file ids from
+`sources.json gdc.files`, each faction `{ file, id, name, parent_name,
+compatibleDataVersion, updated, datasheets, stratagems, enhancements,
+detachments, rules: { army, detachment } }`, every record in the GDC record
+shape with `_slug`. Differences allowed at the top level only:
+`from: "app"`, `ref: null`, `version` = the dump's `data_version`, `updated`
+= the index entry's `fetchedAt`, and one new key
+
+```
+app: { package, appVersion, dataVersion, sha256, fetchedAt, source, lastCheck }
+```
+
+(`lastCheck` = the contents of `last-check.json`, or null.)
+
+- English only is required (`{ en: … }`); other locales may be emitted when
+  free, never at the cost of time.
+- The dump has more datasheets than GDC publishes (1174 vs 1031 at 995).
+  Every dump datasheet that is not emitted is counted under a **named rule**
+  in `files.<file>.excluded` / top-level `excluded: { <rule>: n }`. No silent
+  drops; no rule of the form "not in the GDC snapshot".
+- The transform reads only the dump. It must not read `data/gdc/`, the golden
+  set or a previous dataset — those are the oracle, and a transform that
+  consults its oracle proves nothing. Name aliases go in `aliases.json` as
+  for any source; there is no new hand file other than the accepted list in 11.6.
+- GDC's converter is not published; the mapping is recovered from the pairs
+  (dump N → GDC N). Where GDC evidently hand-edited or mis-converted, follow
+  the **dump** and record the difference in the accepted list with the reason.
+- One generic markup repair (owner, 2026-12-09): `clean()` runs
+  `balanceInline`, which rewrites a closing inline tag (`b i u k s`) that
+  matches nothing open, while an inline tag is open, into a close of the
+  innermost open tag. GW's `+1<b>S</s>.` (War Tempered Artifice, data
+  963–995) is the one English string it touches. A rule like this must stay
+  generic and be dry-run over every stored dump's English text; a per-string
+  fix is a corrections layer and is not allowed.
+- **Markup** (2026-12-10). GW writes rule text in two markups, the
+  older markdown form (`**NECRONS**`, `\n■ item`) and HTML (`<k>NECRONS</k>`,
+  `<ul><li>item</li></ul>`), and moves strings between them from one data
+  version to the next (1008 moved dozens, among them Reanimation Protocols).
+  `gdc.json` keeps GW's text as it is (parity with GDC needs that);
+  `build.mjs cleanMarkup` renders the HTML **into the markdown form**, so a
+  string reads the same whichever markup GW used: `<k>x</k>` → `**X**`
+  (upper case and bold, as the markdown writes keywords); `<b>` → `**…**`
+  (nested spans, or spans with only spaces between, make one; edge whitespace
+  moves outside); each `<li>` → its own line `■ ` (`◦ ` in a nested list), with
+  no blank lines between items and the source's blank line before or after a
+  list kept; `<br>` → a line break; every other tag is dropped. Single-`*`
+  emphasis is dropped before the HTML becomes `**`. Every text field reaches
+  the dataset through `cleanMarkup` (`C`, `plainText`, `listLines`,
+  `composeRuleText`, and `leaderTargets`, which reads the rendered form), so a
+  new path must use it too. (Until 2026-12-10 `<k>` became upper case without
+  bold and `<li>` only a line break, so a string GW moved to HTML lost its bold
+  keywords and its bullets and broke the cards guard; the rule was changed for
+  both markups, which re-renders HTML strings at every data version.) A change
+  to `cleanMarkup` is dry-run over every stored dump's English text with
+  `tests/markup-dryrun.mjs` (exit 1 on a tag or placeholder left, or an
+  unpaired `**` added).
+
+`build.mjs` gains only: `GDC_JSON=<path>` (env) to read a `gdc.json` from
+somewhere other than `WORK/gdc.json`, and `manifest.sources.app` = the `app`
+object above when present. `manifest.sources.gdc` keeps its shape (the
+validator's freshness rule §6.6 reads `sources.gdc.version`).
+
+### 11.5 Hard invariant: ids do not move
+
+Saved armies, cloud sync and the cards site key on the dataset's ids. For the
+same data version the app-derived dataset must carry **byte-identical**
+`unit.id`, `detachment.id`, enhancement `id`, `stratagemIds` and
+`_factionId` values, and the same 34 faction files. An id that cannot be
+reproduced is a blocker to report, never something to put on the accepted
+list.
+
+### 11.6 Parity (the acceptance test)
+
+```
+node tests/app-parity.mjs [--dump PATH] [--snapshot /app/data/gdc/11th/gdc] [--out DIR]
+```
+
+- **Level 1, records:** `work/gdc.json` from `gdc.mjs --from snapshot` vs from
+  `app.mjs` for the same data version: per file, the datasheet / stratagem /
+  enhancement / detachment / rule name sets, then every field `build.mjs`
+  reads, deep-equal on the English value. Reports counts per field path.
+- **Level 2, dataset:** `build.mjs` run twice with identical `mfm.json`,
+  `dc.json`, `core-rules.json` and aliases, once per `gdc.json`; the 34 faction
+  files compared deep. This is the level that decides.
+- Writes `parity-report.json` + `parity-report.md` (per category: count, 10
+  examples with faction/unit/path/baseline/ours). Exit 0 only when Level 2 has
+  no difference outside `pipeline/app-parity-accepted.json`.
+- Accepted list: `[{ match: { faction, unit?, path }, reason, verdict:
+  "gdc-hand-edit" | "gdc-converter-bug" | "dump-newer" }]`. Each entry is one
+  concrete difference (or one path pattern with a stated count), with evidence
+  in `reason` a reader can check against the dump. It is reviewed line by
+  line at sign-off; a broad pattern that swallows unexplained differences is
+  a defect.
+
+### 11.7 CLI and cron
+
+- `yaab-data fetch-app [--check] [--version X.Y.Z] [--import PATH
+  [--app-version V]]` runs 11.3 against `$YAAB_DATA_DIR/app-dumps`.
+- `yaab-data build [--source app|gdc]`, default `sources.json primary`
+  (`app`). `app`: `== fetch app` (a failed fetch is a WARN and the build
+  continues from the newest stored dump; fatal only when no dump is stored),
+  then `== extract app` (`extract/app.mjs`), then mfm / 40kdc / build.
+  `gdc`: `extract/gdc.mjs` from the committed snapshot, then the same.
+- `report.mjs` prints one source line from `manifest.sources.app` when
+  present: `App source: app V, data N, fetched <date>; last check <date> ok`
+  (or `FAILED: <error>`), and a first line `**APP SOURCE UNREACHABLE since
+  <date>**` when `lastCheck.failingSince` is more than 3 days before
+  `builtAt`.
+- The daily job mails `APP SOURCE UNREACHABLE` when the download has failed
+  for 3+ days (§10).
+
+### 11.8 Not built yet
+
+Each has an open issue in `stopsign002/yetanotherarmybuilder`: building
+natively from the relational tables (structured wargear choices, unit
+compositions, attachments, allies and dispositions, which would retire the
+prose parser and the 40kdc pin; #131), core-rule text from the dump's
+`rule_container` tables instead of the hand-built `core-rules.json` (#132),
+and package signature verification plus a second automatic download source
+(#133; until then a lagging APKPure is bridged by `fetch-app --import`, §11.3).

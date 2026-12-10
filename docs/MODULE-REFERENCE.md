@@ -39,7 +39,7 @@ Where the neighbouring topics live (not restated here):
 - **Notes:** Does no mapping, patching or overlaying: the dataset files are already in renderer shape (`docs/DATASET.md` §1, §7), and whatever they say is what the renderers get. Runtime-only derivations (points filters, chapter filtering) live in the app modules; allied units are already cloned into each host faction file at build time. Starts fetching at script-execution time so the network overlaps the other deferred scripts. A failed manifest rejects `loadAllFactions` and `bsdata-load.js` toasts it. Data is served `no-cache` from `/data/dataset/*` and never touched by the service worker (`docs/CACHING.md`), so an approve is visible on the next load.
 
 ### `js/gdc.js`
-- **Purpose:** Inert stub. `App.GDC` holds four no-op functions (`loadAll`, `mergeIntoFactions`, `mergeUnitDataIntoFactions`, `mergeUnitAbilitiesFromGdc`). GDC data arrives pre-merged in the dataset files and nothing in `js/` calls `App.GDC`; the script tag is still in `index.html`. GDC itself is read only by `pipeline/extract/gdc.mjs`.
+- **Purpose:** Inert stub. `App.GDC` holds four no-op functions (`loadAll`, `mergeIntoFactions`, `mergeUnitDataIntoFactions`, `mergeUnitAbilitiesFromGdc`). GDC data arrives pre-merged in the dataset files and nothing in `js/` calls `App.GDC`; the script tag is still in `index.html`. Game data is built offline by `pipeline/` (`docs/DATASET.md`).
 - **Exports:** `App.GDC` (no-ops).
 - **Depends on:** nothing.
 - **Storage:** none.

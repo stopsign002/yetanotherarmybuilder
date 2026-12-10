@@ -36,15 +36,15 @@ file an IIFE that attaches to a namespace global.
 | `fonts/` | Faces a theme needs, as opposed to the app's own: `Archivo-100-900.woff2`, loaded by an `@font-face` inside `css/themes/brutalist.css`. `font-src` is `'self'`, so it is served from here. |
 | `sw.js`, `sw-kill.js`, `manifest.json` | App-shell service worker, its emergency kill switch, the PWA manifest (`docs/CACHING.md`). |
 | `login/` | The static sign-in page (`docs/AUTH-GATE.md`). |
-| `pipeline/` | The v2 data pipeline: Node `.mjs` extractors run in Docker, `extract/mfm.py` on the host, CLI `pipeline/yaab-data`. In git, hidden by Caddy under `/pipeline/*`. Contract: `docs/DATASET.md`. |
+| `pipeline/` | The v2 data pipeline: Node `.mjs` extractors run in Docker, `extract/mfm.py` and `extract/app-fetch.py` on the host, CLI `pipeline/yaab-data`. In git, hidden by Caddy under `/pipeline/*`. Contract: `docs/DATASET.md`. |
 | `data/dataset/` | **Generated, gitignored, served.** `current/<factionId>.json` + `manifest.json`, `candidate/<id>/`, `previous/<ts>-<id>/` (last 5 approved; `rollback <n>` counts from the newest). Written only by `yaab-data`; never hand-edit. |
-| `data/gdc/` | The GDC snapshot the pipeline reads; not used by the browser. |
+| `data/gdc/` | The frozen Game Datacards snapshot (data 995): `yaab-data build --source gdc` input and the app extraction's parity oracle (`docs/DATASET.md` §11); not used by the browser. |
 | `scripts/` | `stamp-assets.mjs` (cache-bust stamper), `play-e2e.mjs`, `pwa-check.mjs`, `app-channel-scan.py` (GW app data-channel scan, `docs/DATASET.md` §11), and `scripts/verify/*` headless-browser checks and CSS tooling, all driven by `~/sites/base/browser/browse.sh run`. |
 | `docs/` | These docs. |
 
 ## Data flow
 
-Game data is a **generated dataset**, not code: `pipeline/` (GDC and MFM primary,
+Game data is a **generated dataset**, not code: `pipeline/` (GW's app data, extracted by us, and MFM primary,
 a pinned 40kdc snapshot for wargear structure, allied rules and dispositions,
 `pipeline/aliases.json` for name joins, no corrections layer) builds a candidate
 daily; `yaab-data approve` swaps it into `data/dataset/current/`. The browser
@@ -54,7 +54,7 @@ fetches `manifest.json` plus one JSON file per faction
 Contract: `docs/DATASET.md`.
 
 ```
-GDC datasources + MFM site + pinned 40kdc + aliases.json   (offline, pipeline/yaab-data)
+GW app dump + MFM site + pinned 40kdc + aliases.json   (offline, pipeline/yaab-data)
    │  build → validate → report → approve    (candidate/<id> → current/, last 5 in previous/)
    ▼
 data/dataset/current/manifest.json + <factionId>.json   (Caddy no-cache; SW never touches /data/)
