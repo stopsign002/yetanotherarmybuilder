@@ -7,7 +7,7 @@ in the app dump; DATASET.md §11). yaab applies all of them.
 
 | Condition (dump column) | Example | Where it is applied |
 |---|---|---|
-| `requiredRosterFactionKeywordId` only | DEATHWING / RAVENWING on Dark Angels units | **Pipeline**: added to the unit's `keywords` in that faction's file (static) |
+| `requiredRosterFactionKeywordId` only | DEATHWING / RAVENWING on Dark Angels units | **Pipeline**: `unit.chapterKeywords` (`{"Dark Angels": ["Deathwing"]}`), because chapter armies share the Space Marines datasheet; the builder adds them for the army's chapter (static) |
 | `requiredDetachmentId` | Battleline in some detachments, Shadow Legion, Deathwatch Non-Character, Contagion Engines, Burrower | **Builder**: when the army's selected detachments include it |
 | `requiredAllegianceAbilityId` | Khorne / Nurgle / Tzeentch / Slaanesh / Chaos Undivided (Mark of Chaos, Daemonic Allegiance); CHARACTER picks (Steel Hammer, Subterranean Assault, Houndpack Lance) | **Builder**: when the unit entry's chosen allegiance matches |
 | `requiredWarlordMiniatureId` (+ detachment) | Tempestus Scions Battleline in Bridgehead Strike with a Tempestor Prime warlord | **Builder**: when the army's warlord is that datasheet (and the detachment matches) |
@@ -20,7 +20,7 @@ allegiance: null | { group, mandatory, detachment: <name>|null, min, max, option
 ```
 
 - Names, not ids: Army stores detachments by name.
-- Static rows (roster faction only) are NOT repeated here; they are already in `keywords`.
+- Static rows (roster faction only) are NOT repeated here; they are in `chapterKeywords`.
 - A group with a `detachment` exists only while that detachment is selected.
 - An option with `wargear` (Soul Grinder) is fixed by the loadout, not picked.
 - `validate.mjs` checks the shape (both keys present, every detachment name exists in the faction).
