@@ -699,6 +699,30 @@ function chapterKeywordsOf(ds) {
   return out;
 }
 
+// Choice-dependent keyword grants (docs/CONDITIONAL-KEYWORDS.md): GDC record
+// `choiceKeywords: [{ keyword, detachment, allegiance, warlord }]` →
+// `unit.conditionalKeywords` (keyword as a plain string, the rest names or
+// null). The builder applies them from the army's detachments, the entry's
+// allegiance and the warlord (js/app/effective-keywords.js).
+function choiceKeywordsOf(ds) {
+  const out = []; const seen = new Set();
+  for (const c of Array.isArray(ds.choiceKeywords) ? ds.choiceKeywords : []) {
+    const keyword = en(c && c.keyword); if (!keyword) continue;
+    const row = { keyword, detachment: (c.detachment && String(c.detachment)) || null,
+      allegiance: (c.allegiance && String(c.allegiance)) || null, warlord: (c.warlord && String(c.warlord)) || null };
+    const k = JSON.stringify(row); if (seen.has(k)) continue; seen.add(k); out.push(row);
+  }
+  return out;
+}
+// GDC record `allegiance` → `unit.allegiance` (null when the sheet has no group).
+function allegianceOf(ds) {
+  const a = ds.allegiance;
+  if (!a || !Array.isArray(a.options) || !a.options.length) return null;
+  return { group: String(a.group || ''), mandatory: !!a.mandatory, detachment: a.detachment || null,
+    min: a.min == null ? null : Number(a.min), max: a.max == null ? null : Number(a.max),
+    options: a.options.map((o) => ({ name: String(o.name), wargear: o.wargear || null })) };
+}
+
 // ── one GDC datasheet → one unit ─────────────────────────────────────────────
 function buildUnit(ds, ctx) {
   const { fid, slug, dcu, mrow, aliasItems, log, curId, ruleText, armyRuleNames } = ctx;
@@ -809,6 +833,8 @@ function buildUnit(ds, ctx) {
     wargearProfile: null,
     keywords,
     chapterKeywords: chapterKeywordsOf(ds),
+    conditionalKeywords: choiceKeywordsOf(ds),
+    allegiance: allegianceOf(ds),
     wargearOptions: [],
     points: pointsOptions.length ? pointsOptions[0] : 0,
     pointsOptions, squadOptions, ordinal,
@@ -899,7 +925,7 @@ function buildDcUnit(r, dcu, ctx) {
     stats, modelStats,
     invulnSave: profiles[0].invuln_sv != null ? svp(profiles[0].invuln_sv) : null, invulnNote: null,
     weapons: dcWeaponRows((r.weapon_ids || []).map(weapons).filter(Boolean)),
-    abilities, wargearAbilities: [], wargearProfile: null, keywords: kw, chapterKeywords: {}, wargearOptions: [],
+    abilities, wargearAbilities: [], wargearProfile: null, keywords: kw, chapterKeywords: {}, conditionalKeywords: [], allegiance: null, wargearOptions: [],
     points: pointsOptions.length ? pointsOptions[0] : 0, pointsOptions, squadOptions, ordinal,
     description: '', isLegends: true, _unpriced: unpriced, attachmentRole: role, gdcLeadBy: [],
     _mfmPoints: fromMfm, _provisional: !fromMfm && !unpriced,

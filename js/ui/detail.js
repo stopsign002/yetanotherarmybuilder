@@ -219,6 +219,7 @@
       if (u.name) set.add(String(u.name).toUpperCase());
       (u.keywords || []).forEach(k => set.add(String(k).toUpperCase()));
       Object.values(u.chapterKeywords || {}).forEach(l => (l || []).forEach(k => set.add(String(k).toUpperCase())));
+      (u.conditionalKeywords || []).forEach(c => { if (c && c.keyword) set.add(String(c.keyword).toUpperCase()); });
     });
     _kwSet = set; _kwVersion = ver;
     return set;
@@ -268,7 +269,6 @@
 
     const stats        = unit.stats        || {};
     const abilities    = unit.abilities    || [];
-    const keywords     = unit.keywords     || [];
     const wargearOpts  = unit.wargearOptions || [];
     const squadOptions = unit.squadOptions || (unit.points ? [{ pts: unit.points, models: null }] : []);
     // An army entry open in the pane (clicked in the Army list) → the add box
@@ -278,6 +278,13 @@
       && _st.currentArmy.entries[_st.selectedArmyEntryIndex]
       && _st.currentArmy.entries[_st.selectedArmyEntryIndex].unitData === unit)
       ? _st.currentArmy.entries[_st.selectedArmyEntryIndex] : null;
+    // The unit's EFFECTIVE keywords (js/app/effective-keywords.js): printed +
+    // the army chapter's `chapterKeywords` + grants from the army's
+    // detachments, the open entry's allegiance and the warlord. Waha's
+    // browse view has no army: printed keywords only.
+    const keywords = (!browseView && typeof App.effectiveKeywords === 'function')
+      ? App.effectiveKeywords(openEntry || opts.entry || unit, _st.currentArmy || null)
+      : (unit.keywords || []);
     let startSizeIdx = 0;
     if (openEntry) {
       const i = squadOptions.findIndex(o => o && o.pts === openEntry.selectedPts);
@@ -680,7 +687,7 @@
     // enhancements" whose prose opens "<UNIT NAME> unit only." — those are
     // taken by the named unit itself (no Character requirement), so
     // eligibility is decided PER enhancement, not once per unit.
-    const kws = unit.keywords || [];
+    const kws = keywords;
     const isCharacter = kws.some(k => String(k).toLowerCase() === 'character');
     const isEpicHero  = kws.some(k => String(k).toLowerCase() === 'epic hero');
     // Allied units: most allied rules say "cannot take Enhancements"
@@ -738,17 +745,13 @@
     // list IS a SPACE WOLVES model, and that chapter tag is on the army, not
     // the datasheet. A keyword no unit in the whole dataset carries ("DNU",
     // a detachment name) is ignored rather than allowed to block everyone.
-    // A shared datasheet can also gain keywords in one chapter's army only
-    // (`unit.chapterKeywords`, GW's conditional_keyword: a Captain in
-    // Terminator Armour is DEATHWING in a Dark Angels army), keyed by the
-    // chapter's short name.
+    // Keywords a shared datasheet gains in one chapter's army only
+    // (`unit.chapterKeywords`: a Captain in Terminator Armour is DEATHWING in
+    // a Dark Angels army) are already in `kws` (App.effectiveKeywords).
     const st0 = App.state || {};
-    const chapterKws = (unit && unit.chapterKeywords) || {};
     [st0.selectedChapter, st0.factionFilter].forEach((f) => {
       if (!f || f === 'all') return;
-      const short = UI.factionShort(String(f));
-      unitHay.add(short.toUpperCase());
-      (chapterKws[short] || []).forEach(k => unitHay.add(String(k).toUpperCase()));
+      unitHay.add(UI.factionShort(String(f)).toUpperCase());
     });
     const knownKeywords = UI._knownUnitKeywords ? UI._knownUnitKeywords() : null;
     const restrictionKeywords = (enh) => {

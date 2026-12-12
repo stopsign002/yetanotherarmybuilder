@@ -26,9 +26,15 @@
   const App = window.App = window.App || {};
 
   App.CHANGELOG = {
-    version:     '2026.12.12-1',
-    lastUpdated: '2026-12-12T19:30:00Z',
+    version:     '2026.12.12-2',
+    lastUpdated: '2026-12-12T20:30:00Z',
     entries: [
+      {
+        date: '2026-12-12',
+        kind: 'feature',
+        title: 'Marks of Chaos, Warlord and detachment keywords',
+        description: 'Keywords GW grants by choice now count. Open a unit in your army to pick its Mark of Chaos or Daemonic Allegiance (or a detachment’s Character pick, such as Steel Hammer) and to make a Character your Warlord. The pick adds its keyword, so god-locked enhancements become available, and a missing mark is flagged in the composition warnings. Detachments that make units Battleline (or Shadow Legion, Burrower, …) now do so for the Rule of Three, King of the Colosseum and the Battleline roster filter, and Tempestus Scions are Battleline in Bridgehead Strike when the Militarum Tempestus Command Squad (its Tempestor Prime) is your Warlord.',
+      },
       {
         date: '2026-12-12',
         kind: 'fix',

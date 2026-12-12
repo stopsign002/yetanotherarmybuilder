@@ -16,8 +16,13 @@
     return banner;
   }
 
-  function keywordsOf(entry) {
-    const kws = (entry && entry.unitData && entry.unitData.keywords) || [];
+  // Effective keywords (js/app/effective-keywords.js): printed + chapter +
+  // choice-dependent grants, so a detachment's Battleline lifts the Rule of
+  // Three and a Steel Hammer CHARACTER pick counts as a Character.
+  function keywordsOf(entry, army) {
+    const kws = (typeof App.effectiveKeywords === 'function')
+      ? App.effectiveKeywords(entry, army || null)
+      : ((entry && entry.unitData && entry.unitData.keywords) || []);
     return kws.map(k => {
       if (typeof k === 'string') return k;
       if (k && typeof k === 'object') return k.name || k.keyword || '';
@@ -25,9 +30,9 @@
     }).filter(Boolean);
   }
 
-  function hasKeyword(entry, name) {
+  function hasKeyword(entry, name, army) {
     const lower = name.toLowerCase();
-    return keywordsOf(entry).some(k => k.toLowerCase() === lower);
+    return keywordsOf(entry, army).some(k => k.toLowerCase() === lower);
   }
 
   function computeWarnings(army) {
@@ -37,8 +42,8 @@
 
     const byName = new Map();
     entries.forEach(e => {
-      const isBattleline = hasKeyword(e, 'Battleline');
-      const isTransport  = hasKeyword(e, 'Dedicated Transport');
+      const isBattleline = hasKeyword(e, 'Battleline', army);
+      const isTransport  = hasKeyword(e, 'Dedicated Transport', army);
       if (isBattleline || isTransport) return;
       const name = e.unitName || (e.unitData && e.unitData.name) || '';
       if (!name) return;
@@ -77,9 +82,15 @@
       if (v.n > 1) warnings.push('Enhancement "' + v.name + '" is taken ' + v.n + ' times (once per army).');
     });
 
-    const hasCharacter = entries.some(e => hasKeyword(e, 'Character'));
+    const hasCharacter = entries.some(e => hasKeyword(e, 'Character', army));
     if (!hasCharacter) {
       warnings.push('No Character in army (a warlord is required).');
+    }
+
+    // Allegiance picks (docs/CONDITIONAL-KEYWORDS.md): an unpicked mandatory
+    // Mark of Chaos / Daemonic Allegiance, and a group's roster min/max.
+    if (typeof App.allegianceWarnings === 'function') {
+      App.allegianceWarnings(army).forEach(w => warnings.push(w));
     }
 
     alliedPointsWarnings(army, warnings);
@@ -176,5 +187,12 @@
   App.hooks.armyChange.push(function (army) {
     if (!App.state || !App.state.currentArmy) return;
     render(army || App.state.currentArmy);
+  });
+
+  // Detachments grant keywords (Battleline, …) and switch allegiance groups
+  // on and off (docs/CONDITIONAL-KEYWORDS.md), so a detachment toggle can
+  // change the warnings without touching an entry.
+  App.hooks.selectionChange.push(function (state) {
+    if (state && state.currentArmy) render(state.currentArmy);
   });
 })();

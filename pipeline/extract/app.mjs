@@ -4,8 +4,8 @@
 //
 // Phase 1 of §11 is a drop-in: the output is exactly what extract/gdc.mjs
 // writes from the GDC snapshot (same 28 file ids, same record shapes, a
-// `_slug` on every record; one added datasheet field, `conditionalKeywords`,
-// which only build.mjs chapterKeywordsOf reads). The mapping from
+// `_slug` on every record; three added datasheet fields, `conditionalKeywords`,
+// `choiceKeywords` and `allegiance`, which only build.mjs reads). The mapping from
 // GW's relational dump to GDC's records was recovered from the pairs (dump N →
 // GDC N); where GDC evidently hand-edited or mis-converted we follow the dump
 // and pipeline/app-parity-accepted.json says why.
@@ -193,6 +193,8 @@ export function convert(dump) {
     if (fileOfPub(ds.publicationId) && !(p && p.isCombatPatrol) && !hiddenOnly(ds)) realName.add(T(ds).name);
   }
   const condKw = conditionalKeywords(X, kwName, fkName);
+  const choiceKw = choiceKeywords(X, kwName);
+  const allegianceOf = allegianceGroups(X);
   for (const ds of X.rows('datasheet')) {
     const p = pub.get(ds.publicationId);
     const file = fileOfPub(ds.publicationId);
@@ -201,6 +203,8 @@ export function convert(dump) {
     if (hiddenOnly(ds) && realName.has(T(ds).name)) { exclude(file, 'hidden-keyword-copy-of-published-sheet'); continue; }
     const rec = datasheet(X, ds, factions[file], { kwName, fkName });
     const ck = condKw.get(ds.id); if (ck) rec.conditionalKeywords = ck;
+    const chk = choiceKw.get(ds.id); if (chk) rec.choiceKeywords = chk;
+    const al = allegianceOf(ds); if (al) rec.allegiance = al;
     factions[file].datasheets.push(rec);
   }
   for (const f of Object.values(factions)) {
@@ -321,7 +325,7 @@ function stratagem(s, f, detName, detFaction, phaseRows) {
 // `conditionalKeywords: [{ keyword, faction }]` (row-id order) and build.mjs
 // turns it into the unit's `chapterKeywords`. Rows that also (or instead)
 // depend on a detachment, a chaos mark (allegiance ability) or the warlord
-// depend on the player's choices and are not emitted.
+// depend on the player's choices: choiceKeywords below.
 function conditionalKeywords(X, kwName, fkName) {
   const out = new Map();
   const rows = X.rows('conditional_keyword').slice().sort((a, b) => strCmp(a.id, b.id));
@@ -334,6 +338,61 @@ function conditionalKeywords(X, kwName, fkName) {
     out.set(r.datasheetId, list);
   }
   return out;
+}
+
+// Choice-dependent keyword grants (docs/CONDITIONAL-KEYWORDS.md): the
+// `conditional_keyword` rows gated by a detachment, an allegiance ability
+// (a Mark of Chaos, a Daemonic Allegiance, a detachment's CHARACTER pick) or
+// the warlord. They ride on the record as `choiceKeywords: [{ keyword,
+// detachment, allegiance, warlord }]` (row-id order, names not ids: the army
+// stores detachments by name; `warlord` is the warlord miniature's datasheet
+// name) and build.mjs copies them to `unit.conditionalKeywords`. Rows gated by
+// the roster faction are the static grants above; a row gated by the roster
+// faction AND a choice has no field in the contract and is skipped (none at
+// 995-1008).
+function choiceKeywords(X, kwName) {
+  const out = new Map();
+  const det = X.id('detachment'); const ab = X.id('allegiance_ability');
+  const mini = X.id('miniature'); const dsById = X.id('datasheet');
+  const nameOf = (r) => (r ? clean(T(r).name) || null : null);
+  const rows = X.rows('conditional_keyword').slice().sort((a, b) => strCmp(a.id, b.id));
+  for (const r of rows) {
+    if (r.requiredRosterFactionKeywordId) continue;
+    if (!r.requiredDetachmentId && !r.requiredAllegianceAbilityId && !r.requiredWarlordMiniatureId) continue;
+    const keyword = kwName(r.keywordId); if (!keyword || !r.datasheetId) continue;
+    const m = r.requiredWarlordMiniatureId ? mini.get(r.requiredWarlordMiniatureId) : null;
+    const c = { keyword: loc(keyword),
+      detachment: r.requiredDetachmentId ? nameOf(det.get(r.requiredDetachmentId)) : null,
+      allegiance: r.requiredAllegianceAbilityId ? nameOf(ab.get(r.requiredAllegianceAbilityId)) : null,
+      warlord: m ? nameOf(dsById.get(m.datasheetId)) : null };
+    if ((r.requiredDetachmentId && !c.detachment) || (r.requiredAllegianceAbilityId && !c.allegiance) || (r.requiredWarlordMiniatureId && !c.warlord)) continue;
+    const list = out.get(r.datasheetId) || [];
+    if (!list.some((x) => x.keyword.en === c.keyword.en && x.detachment === c.detachment && x.allegiance === c.allegiance && x.warlord === c.warlord)) list.push(c);
+    out.set(r.datasheetId, list);
+  }
+  return out;
+}
+
+// A datasheet's allegiance group (datasheet.allegianceAbilityGroupId):
+// `{ group, mandatory, detachment, min, max, options: [{ name, wargear }] }`,
+// options in displayOrder. `detachment`: the group exists only while that
+// detachment is selected. `wargear`: the option is fixed by that loadout
+// item (Soul Grinder), not picked. min/max: GW's roster limits on how many
+// units may take an option of the group.
+function allegianceGroups(X) {
+  const grp = X.id('allegiance_ability_group'); const det = X.id('detachment'); const wi = X.id('wargear_item');
+  const opts = X.group('allegiance_ability', 'allegianceAbilityGroupId');
+  const nameOf = (r) => (r ? clean(T(r).name) || null : null);
+  const lim = (v) => (v == null ? null : Number(v));
+  return (ds) => {
+    const g = ds.allegianceAbilityGroupId ? grp.get(ds.allegianceAbilityGroupId) : null;
+    if (!g) return null;
+    const options = opts(g.id).slice().sort(byOrder).map((a) => ({ name: nameOf(a),
+      wargear: a.requiresWargearItemId ? nameOf(wi.get(a.requiresWargearItemId)) : null })).filter((o) => o.name);
+    if (!options.length) return null;
+    return { group: nameOf(g), mandatory: !!g.isMandatory, detachment: g.detachmentId ? nameOf(det.get(g.detachmentId)) : null,
+      min: lim(g.minRosterLimit), max: lim(g.maxRosterLimit), options };
+  };
 }
 
 function enhancementKeywords(X, kwName, fkName) {

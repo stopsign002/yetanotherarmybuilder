@@ -133,7 +133,7 @@ window.Army = class Army {
     return Math.max(0, pts);
   }
 
-  constructor({ id, name, factionName, chapter, detachmentName, detachmentNames, disposition, pointsLimit, entries, createdAt, updatedAt } = {}) {
+  constructor({ id, name, factionName, chapter, detachmentName, detachmentNames, disposition, pointsLimit, entries, warlordEntryId, createdAt, updatedAt } = {}) {
     this.id = id || Date.now().toString(36) + Math.random().toString(36).substr(2, 5);
     this.name = name || 'New Army';
     this.factionName = factionName || '';
@@ -164,6 +164,11 @@ window.Army = class Army {
     this.entries.forEach(e => {
       if (e && typeof e === 'object' && !e.entryId) e.entryId = _mintEntryId();
     });
+    // The warlord: the entryId of one entry (docs/CONDITIONAL-KEYWORDS.md; a
+    // warlord can unlock a keyword, e.g. Tempestus Scions in Bridgehead
+    // Strike). Undefined, not null, when unset, so armies without one
+    // serialise byte-identically.
+    this.warlordEntryId = (typeof warlordEntryId === 'string' && warlordEntryId) ? warlordEntryId : undefined;
     // Preserve timestamps when rehydrating from JSON (localStorage or cloud).
     // Resetting these to "now" on every fromJSON breaks sync — every load
     // would mark this device's local copy as newer than cloud, triggering
@@ -178,7 +183,8 @@ window.Army = class Army {
    * @param {object|null} squadOption  — { pts, models } from parser squadOptions
    * @param {Array} enhancements       — [{name, pts, description}] selected enhancements
    * @param {Array} wargear            — [{optionId, choice, count, ...}] picker selections
-   * @param {object} opts              — { customName } user-given name for this entry
+   * @param {object} opts              — { customName } user-given name for this entry;
+   *                                     { allegiance } the chosen allegiance option name
    */
   addUnit(unitData, count = 1, squadOption = null, enhancements = [], wargear = [], opts = {}) {
     const selectedPts  = squadOption ? squadOption.pts  : (unitData.points || 0);
@@ -189,6 +195,11 @@ window.Army = class Army {
     // Three, voice commands, match-mode signatures) keeps working.
     const customName = (opts && typeof opts.customName === 'string' && opts.customName.trim())
       ? opts.customName.trim().slice(0, 60)
+      : null;
+    // The entry's chosen allegiance (a Mark of Chaos, docs/CONDITIONAL-KEYWORDS.md).
+    // Part of the stacking key: a Khorne squad never merges into a Nurgle one.
+    const allegiance = (opts && typeof opts.allegiance === 'string' && opts.allegiance.trim())
+      ? opts.allegiance.trim().slice(0, 60)
       : null;
     // The picker now hands over a full inventory ([{id, name, count}],
     // docs/WARGEAR-RULES.md §5) in the old `wargear` slot; legacy selection
@@ -207,6 +218,7 @@ window.Army = class Army {
     const existing = !customName && !enhancements.length && !(wargear && wargear.length) && this.entries.find(
       e => e.unitId === unitData.id && e.selectedPts === selectedPts
         && !e.customName
+        && (e.allegiance || null) === allegiance
         && !(e.enhancements && e.enhancements.length) && !(e.wargear && e.wargear.length)
         && keyOf(e, e.loadout) === newKey
     );
@@ -233,6 +245,8 @@ window.Army = class Army {
         // absent so it drops out of JSON.stringify entirely and saved armies
         // without the feature stay byte-identical.
         customName: customName || undefined,
+        // Chosen allegiance option name; undefined when none (drops out of JSON).
+        allegiance: allegiance || undefined,
         entryId: _mintEntryId(),
         attachedToEntryId: null,
       };
@@ -342,6 +356,28 @@ window.Army = class Army {
     this.updatedAt = new Date().toISOString();
   }
 
+  // Pick (or clear, with '' / null) an entry's allegiance option
+  // (docs/CONDITIONAL-KEYWORDS.md). Never defaulted: an unpicked mandatory
+  // group stays unpicked and validation warns.
+  setAllegiance(index, name) {
+    const entry = this.entries[index];
+    if (!entry) return;
+    const next = (typeof name === 'string' && name.trim()) ? name.trim().slice(0, 60) : undefined;
+    if (entry.allegiance === next) return;
+    if (next) entry.allegiance = next;
+    else delete entry.allegiance;
+    this.updatedAt = new Date().toISOString();
+  }
+
+  // Make the entry with this entryId the warlord (one per army), or clear the
+  // warlord with null.
+  setWarlord(entryId) {
+    const next = (typeof entryId === 'string' && entryId && this.findByEntryId(entryId)) ? entryId : undefined;
+    if (this.warlordEntryId === next) return;
+    this.warlordEntryId = next;
+    this.updatedAt = new Date().toISOString();
+  }
+
   removeEntry(index) {
     const victim = this.entries[index];
     this.entries.splice(index, 1);
@@ -353,6 +389,7 @@ window.Army = class Army {
       this.entries.forEach(e => {
         if (e && e.attachedToEntryId === victim.entryId) e.attachedToEntryId = null;
       });
+      if (this.warlordEntryId === victim.entryId) this.warlordEntryId = undefined;
     }
     this.updatedAt = new Date().toISOString();
   }
@@ -417,6 +454,9 @@ window.Army = class Army {
       // named stack is in fact the way to make it coherent — the name stays on
       // a now-single model and the peeled copy is anonymous.
       customName: undefined,
+      // Copied: a Marked squad split in two is two Marked squads. (The
+      // warlord is one model, so it stays with the original entry.)
+      allegiance: src.allegiance || undefined,
       entryId: _mintEntryId(),
       // Inherited, so a split is "one copy peeled off, identical in every other
       // respect". If the source was a root the copy is a root; if the source was
@@ -535,6 +575,9 @@ window.Army = class Army {
       disposition: this.disposition,
       pointsLimit: this.pointsLimit,
       entries: this.entries,
+      // undefined (dropped by JSON.stringify) when no warlord is chosen, so
+      // armies without one serialise exactly as before.
+      warlordEntryId: this.warlordEntryId || undefined,
       createdAt: this.createdAt,
       updatedAt: this.updatedAt
     };
@@ -564,6 +607,11 @@ window.Army = class Army {
             // armies round-trip unchanged.
             customName:  (typeof e.customName === 'string' && e.customName.trim())
               ? e.customName.trim().slice(0, 60)
+              : undefined,
+            // Chosen allegiance option (docs/CONDITIONAL-KEYWORDS.md); same
+            // clamp, `undefined` when absent so older armies round-trip unchanged.
+            allegiance:  (typeof e.allegiance === 'string' && e.allegiance.trim())
+              ? e.allegiance.trim().slice(0, 60)
               : undefined,
             enhancements: Array.isArray(e.enhancements) ? e.enhancements : [],
             // Wargear picker selections — rebuild each from a fixed shape
@@ -612,6 +660,8 @@ window.Army = class Army {
       disposition:    typeof data.disposition === 'string' ? data.disposition.slice(0, 60) : null,
       pointsLimit:    Number.isFinite(data.pointsLimit) ? data.pointsLimit : 2000,
       entries:        safeEntries,
+      // Only an id that names an entry of this army survives.
+      warlordEntryId: (typeof data.warlordEntryId === 'string' && knownIds.has(data.warlordEntryId)) ? data.warlordEntryId : undefined,
       createdAt:      typeof data.createdAt === 'string' ? data.createdAt : undefined,
       updatedAt:      typeof data.updatedAt === 'string' ? data.updatedAt : undefined,
     });

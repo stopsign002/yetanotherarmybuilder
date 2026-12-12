@@ -49,6 +49,14 @@ the topic docs; this file only records why it is not the old way.
   Leader/Support attachments. (Owner ruling 2026-09-10; GDC or 40kdc saying an
   option is free is the source being wrong, not a conflict to research.)
 
+- Keyword checks (Rule of Three, King of the Colosseum, enhancement
+  eligibility, the roster's Battleline chip, cards and TTS keywords) read an
+  entry's effective keywords, `App.effectiveKeywords`, which adds GW's
+  detachment / allegiance / warlord grants. (Was the printed `unit.keywords`
+  only until 2026-12-12; changed because GW grants Battleline, god keywords
+  and CHARACTER by choice, and the owner ruled that the Battleline filter
+  follows the selected detachment. `docs/CONDITIONAL-KEYWORDS.md`.)
+
 ## Service worker and caching
 
 - We run a real app-shell service worker: network-first navigations with no

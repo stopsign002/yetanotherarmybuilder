@@ -1455,7 +1455,11 @@
         </div>`
       : '';
 
-    const allKw = (unit.keywords || []).filter(Boolean);
+    // Effective keywords (js/app/effective-keywords.js): printed + chapter +
+    // the army's detachment / this entry's allegiance / warlord grants.
+    const allKw = ((window.App && typeof App.effectiveKeywords === 'function')
+      ? App.effectiveKeywords(entry, getCurrentArmy() || null)
+      : (unit.keywords || [])).filter(Boolean);
     const factionKw = unit._factionName ? [unit._factionName] : [];
     const showFKw = display.factionKw && factionKw.length > 0;
     const showUKw = display.unitKw && allKw.length > 0;

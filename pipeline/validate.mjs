@@ -137,6 +137,40 @@ function compositionSizes(factions) {
   }
   return out;
 }
+// Conditional keywords (docs/CONDITIONAL-KEYWORDS.md): every condition must
+// name something the builder can match. A detachment name must exist in the
+// unit's faction; one that exists only in ANOTHER faction is listed, not
+// failed (Shadow Legion is a Chaos Daemons detachment that also grants its
+// keyword to Heretic Astartes sheets, so the Chaos Space Marines copy of the
+// sheet names a detachment its own faction does not have). An allegiance
+// must be one of the unit's own `allegiance.options`; a warlord must name a
+// unit of the faction.
+function conditionalJoins(factions) {
+  const out = []; const listed = [];
+  const allDets = new Set(); for (const f of factions.values()) for (const d of f.detachments || []) allDets.add(d.name);
+  for (const [fid, f] of factions) {
+    const dets = new Set((f.detachments || []).map((d) => d.name));
+    const units = new Set(f.units.map((u) => u.name));
+    const det = (name, where, u) => {
+      if (name == null || dets.has(name)) return;
+      (allDets.has(name) ? listed : out).push({ check: allDets.has(name) ? 'conditional-detachment-other-faction' : 'conditional-detachment-unknown', faction: fid, key: `${u.id}: ${where} ${name}`, unit: u.name, detachment: name });
+    };
+    for (const u of f.units) {
+      if (u._allyOf) continue;
+      if (!Array.isArray(u.conditionalKeywords) || !('allegiance' in u)) { out.push({ check: 'conditional-keys-missing', faction: fid, key: u.id, unit: u.name }); continue; }
+      const al = u.allegiance;
+      const optNames = new Set(al ? al.options.map((o) => o.name) : []);
+      if (al) det(al.detachment, 'allegiance group', u);
+      for (const c of u.conditionalKeywords) {
+        if (!c.detachment && !c.allegiance && !c.warlord) out.push({ check: 'conditional-no-condition', faction: fid, key: `${u.id}: ${c.keyword}`, unit: u.name });
+        det(c.detachment, c.keyword + ' in', u);
+        if (c.allegiance && !optNames.has(c.allegiance)) out.push({ check: 'conditional-allegiance-not-an-option', faction: fid, key: `${u.id}: ${c.keyword} / ${c.allegiance}`, unit: u.name });
+        if (c.warlord && !units.has(c.warlord)) out.push({ check: 'conditional-warlord-unknown', faction: fid, key: `${u.id}: ${c.keyword} / ${c.warlord}`, unit: u.name });
+      }
+    }
+  }
+  return { out, listed };
+}
 function splitKnown(cand, ref) {
   const refKeys = new Set(ref.map((x) => `${x.check}|${x.faction}|${x.key}`));
   const fail = [], known = [];
@@ -229,6 +263,8 @@ export function validate(id, opts = {}) {
   oj.fail.forEach((x) => F('join-wargear-option', x)); oj.known.forEach((x) => L('join-wargear-option-known-gap', x));
   const cs = splitKnown(compositionSizes(cand), compositionSizes(ref));
   cs.fail.forEach((x) => F('composition-size', x)); cs.known.forEach((x) => L('composition-size-known-gap', x));
+  const cj = conditionalJoins(cand);
+  cj.out.forEach((x) => F('join-conditional-keyword', x)); cj.listed.forEach((x) => L('conditional-detachment-other-faction', x));
   for (const x of blog.compositionTierDropped || []) L('composition-40kdc-tier-dropped (not a purchasable size)', x);
   for (const x of blog.compositionSizeUnresolved || []) L('composition-size-unresolved', x);
   for (const s of blog.noDcJoin || []) L('no-40kdc-unit (no structured wargear)', s);

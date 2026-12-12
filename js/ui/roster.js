@@ -261,7 +261,10 @@
     const pred = function chipFilterPredicate(unit) {
       const keys = Object.keys(R.chipState);
       if (keys.length === 0) return true;
-      const kws = (unit.keywords || []).map(k => k.toLowerCase());
+      // Effective keywords (js/app/effective-keywords.js), so the Battleline
+      // chip follows the selected detachment (owner, 2026-12-12).
+      const kws = ((window.App && typeof App.effectiveKeywords === 'function')
+        ? App.effectiveKeywords(unit) : (unit.keywords || [])).map(k => String(k).toLowerCase());
       for (let i = 0; i < keys.length; i++) {
         const k = keys[i];
         const state = R.chipState[k];

@@ -51,7 +51,7 @@ All keys carry the `yaab_` prefix (the Cache API entry above is the only
 
 | Key | Store | Module | Purpose | Class |
 |---|---|---|---|---|
-| `yaab_armies` | local | `army.js` | Saved armies (array of `Army.toJSON()`). `toJSON` must keep `createdAt` and `updatedAt`: sync compares them. | User data, cloud-synced per army |
+| `yaab_armies` | local | `army.js` | Saved armies (array of `Army.toJSON()`). `toJSON` must keep `createdAt` and `updatedAt`: sync compares them. An entry may carry `allegiance` and the army `warlordEntryId` (`docs/CONDITIONAL-KEYWORDS.md`); both are absent when unset, so older armies are byte-identical. | User data, cloud-synced per army |
 | `yaab_current_army_id` | local | `app/state.js` | Id of the army open on this device. Written by the `App.state.currentArmy` setter, read at boot by `app/index.js` and by sync's placeholder promotion. Falls back to the newest `updatedAt` when the id is gone. | Device-local |
 | `yaab_mode` | local | `app/mode-shell.js` | Active top-level mode. Every mode is written; only `build` and `waha` are restored on launch (`RESUMABLE`), Cards and Play fall back to Build. | Device-local pref |
 | `yaab_mobile_panel` | local | `app/pwa-install.js` | Last-active mobile tab. | Device-local pref |

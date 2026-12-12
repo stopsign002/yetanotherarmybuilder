@@ -35,7 +35,7 @@ to "no detachment selected"). `armyRules` is `[{ name, description, source }]`.
 
 **Unit:** `id, name, type, chapterBadge, role, transportCapacity, stats,
 modelStats, invulnSave, invulnNote, weapons, abilities, wargearAbilities,
-wargearProfile, keywords, chapterKeywords, wargearOptions, points, pointsOptions, squadOptions,
+wargearProfile, keywords, chapterKeywords, conditionalKeywords, allegiance, wargearOptions, points, pointsOptions, squadOptions,
 ordinal, description, isLegends, _unpriced, attachmentRole, gdcLeadBy,
 _mfmPoints, _provisional, gdcLoadout, gdcWargear, gdcComposition,
 gdcMeleeWeapons, gdcRangedWeapons`. Allied rows add `_factionId`, `_allyOf`,
@@ -48,9 +48,23 @@ gdcMeleeWeapons, gdcRangedWeapons`. Allied rows add `_factionId`, `_allyOf`,
   keyword as GW prints it, which is the tail of the chapter's `factionName`
   (`Dark Angels`). A Space Marines datasheet is one row shared by every
   chapter, so these cannot go into `keywords`: a Captain in Terminator Armour
-  is DEATHWING only in a Dark Angels army. `js/ui/detail.js` adds the current
-  chapter's list to the unit's keywords when it checks an enhancement's
-  "<KEYWORD> model only" requirement. Source: §11.4 "Conditional keywords".
+  is DEATHWING only in a Dark Angels army. `js/app/effective-keywords.js`
+  (`App.effectiveKeywords`) adds the army chapter's list to an entry's
+  keywords. Source: §11.4 "Conditional keywords".
+- `conditionalKeywords` is `[{ keyword, detachment, allegiance, warlord }]`
+  (`[]` for most units): keywords the unit gains only by the player's
+  choices. Each condition is a name or `null`, and every non-null one must
+  hold: `detachment` (a detachment name) is among the army's selected
+  detachments, `allegiance` is the option the entry picked from the unit's
+  `allegiance` group, `warlord` is the datasheet name of the army's warlord.
+  `allegiance` is `null` or `{ group, mandatory, detachment, min, max,
+  options: [{ name, wargear }] }`: the unit's allegiance group (Mark of Chaos,
+  Daemonic Allegiance, Steel Hammer / Subterranean Assault / Houndpack Lance
+  Keywords). A group with a `detachment` exists only while that detachment is
+  selected; `min`/`max` are GW's limits on how many units of the army take an
+  option; `wargear` names the weapon the option equips (Soul Grinder). The
+  builder applies both through `App.effectiveKeywords`; the contract is
+  `docs/CONDITIONAL-KEYWORDS.md`. Source: §11.4 "Conditional keywords".
 - `stats` is the FIRST stat profile and equals `modelStats[0]`. `modelStats` has
   one row per distinct statline (multi-profile units such as Marneus Calgar +
   Victrix Honour Guard carry two or more). An Objective Control that parses
@@ -182,6 +196,7 @@ instead; the builder cannot tell which source it read.
 |---|---|---|
 | datasheet set, names, keywords, `isLegends`, `role`, `type`, `transportCapacity`, `attachmentRole` | GDC `datasheets` (`imperialArmour` → legends flag; `role` from keywords) | — |
 | `chapterKeywords` | GDC datasheet `conditionalKeywords`, which `app.mjs` fills from GW's `conditional_keyword` static grants (§11.4); the frozen GDC snapshot has none, so `--source gdc` builds `{}` | — |
+| `conditionalKeywords`, `allegiance` | GDC datasheet `choiceKeywords` / `allegiance`, which `app.mjs` fills from GW's choice-gated `conditional_keyword` rows and allegiance tables (§11.4); `--source gdc` builds `[]` / `null` | — |
 | `stats`, `modelStats`, `invulnSave`, `invulnNote` | GDC `stats`, `abilities.invul`, `abilities.damaged` | — |
 | `weapons`, `gdcRangedWeapons`, `gdcMeleeWeapons` | GDC `rangedWeapons`/`meleeWeapons` | — |
 | `abilities`, `wargearAbilities` (text included) | GDC `abilities.*` (core/faction/other/wargear/special/primarch) | pinned 40kdc ability index for name-only faction abilities and 40kdc-only Legends sheets |
@@ -378,6 +393,15 @@ A GW rename that no alias bridges shows up as missing data, not wrong data.
    LISTED as `wargear-unparsed` (shown as text in the picker, not enforced),
    never a FAIL; so are `wargear-prose-not-in-gdc-groups`,
    `wargear-rules-from-prose-fallback` and `wargear-cost-mfm-vs-gdc`.
+   Conditional keywords (`join-conditional-keyword`, FAIL): every own unit has
+   both `conditionalKeywords` and `allegiance`; every row has a condition; an
+   `allegiance` names one of the unit's own options; a `warlord` names a unit
+   of the faction; a `detachment` (row or group) names a detachment of the
+   faction. A detachment that exists only in ANOTHER faction is LISTED as
+   `conditional-detachment-other-faction`, not failed (Shadow Legion is a
+   Chaos Daemons detachment whose rows sit on Heretic Astartes sheets; the
+   shared Space Marines Outrider Squad carries Dark Angels' Darkflight
+   Pursuit); one that exists nowhere FAILS.
 5. Parity vs `current/` (or the golden set when none exists): per-faction unit
    counts, per-unit `points`/`squadOptions`/`ordinal`, `modelStats` rows,
    weapon names, ability names, keyword sets, detachment names, stratagem and
@@ -657,7 +681,7 @@ writes it: same top-level keys, the same 28 file ids from
 `sources.json gdc.files`, each faction `{ file, id, name, parent_name,
 compatibleDataVersion, updated, datasheets, stratagems, enhancements,
 detachments, rules: { army, detachment } }`, every record in the GDC record
-shape with `_slug` (one added datasheet field, `conditionalKeywords`, below). Differences allowed at the top level only:
+shape with `_slug` (three added datasheet fields, `conditionalKeywords`, `choiceKeywords` and `allegiance`, below). Differences allowed at the top level only:
 `from: "app"`, `ref: null`, `version` = the dump's `data_version`, `updated`
 = the index entry's `fetchedAt`, and one new key
 
@@ -710,22 +734,36 @@ app: { package, appVersion, dataVersion, sha256, fetchedAt, source, lastCheck }
   `tests/markup-dryrun.mjs` (exit 1 on a tag or placeholder left, or an
   unpaired `**` added).
 
-- **Conditional keywords** (2026-12-12). GW's `conditional_keyword` table
-  gives a datasheet a keyword under a condition: columns `keywordId`,
-  `datasheetId` and one or more of `requiredRosterFactionKeywordId`,
-  `requiredDetachmentId`, `requiredAllegianceAbilityId` (a chaos mark),
-  `requiredWarlordMiniatureId`. A row gated **only** by
-  `requiredRosterFactionKeywordId` is a static grant: in that faction's army
-  the sheet always has the keyword (at 995–1008: 20 Deathwing and 11
-  Ravenwing rows, all for the Dark Angels roster — GW's army rules The
-  Deathwing / The Ravenwing). `app.mjs` (`conditionalKeywords`) emits those on
-  the datasheet record, in row-id order, as the one field GDC's shape does not
-  have: `conditionalKeywords: [{ keyword: { en }, faction }]` (absent when
-  empty). `build.mjs` (`chapterKeywordsOf`) turns it into the unit's
-  `chapterKeywords` (§1). Rows with a detachment, mark or warlord condition
-  (Battleline in a named detachment, Shadow Legion, Deathwatch, chaos marks…)
-  depend on what the player picks and are **not emitted**; yaab has no model
-  for them yet. GDC's converter never read the table, so every emitted grant
+- **Conditional keywords**. GW's `conditional_keyword` table gives a
+  datasheet a keyword under a condition: columns `keywordId`, `datasheetId`
+  and one or more of `requiredRosterFactionKeywordId`,
+  `requiredDetachmentId`, `requiredAllegianceAbilityId`,
+  `requiredWarlordMiniatureId`. Two kinds, both on the datasheet record as
+  fields GDC's shape does not have:
+  - A row gated **only** by `requiredRosterFactionKeywordId` is a static
+    grant: in that faction's army the sheet always has the keyword (at
+    995–1008: 20 Deathwing and 11 Ravenwing rows, all for the Dark Angels
+    roster — GW's army rules The Deathwing / The Ravenwing). `app.mjs`
+    (`conditionalKeywords`) emits them in row-id order as
+    `conditionalKeywords: [{ keyword: { en }, faction }]` (absent when
+    empty); `build.mjs` (`chapterKeywordsOf`) turns that into the unit's
+    `chapterKeywords` (§1).
+  - A row gated by a detachment, an allegiance ability or the warlord
+    miniature depends on the player's choices. `app.mjs` (`choiceKeywords`)
+    emits them in row-id order as `choiceKeywords: [{ keyword: { en },
+    detachment, allegiance, warlord }]`, names not ids (the detachment's
+    name, the allegiance ability's name, the warlord miniature's
+    **datasheet** name: Tempestor Prime → Militarum Tempestus Command Squad);
+    `build.mjs` (`choiceKeywordsOf`) copies them to `unit.conditionalKeywords`.
+    `allegianceGroups` reads `datasheet.allegianceAbilityGroupId`,
+    `allegiance_ability_group` (name, `isMandatory`, `detachmentId`,
+    `min/maxRosterLimit`) and `allegiance_ability` (name, displayOrder,
+    `requiresWargearItemId`) into the record's `allegiance`, which
+    `allegianceOf` copies to `unit.allegiance`. At 1008: 75 detachment rows,
+    245 allegiance rows, 1 warlord (+ detachment) row; no row combines the
+    roster faction with a choice (such a row would be skipped).
+
+  GDC's converter never read these tables, so every emitted grant and group
   is a Level 2 parity difference on the accepted list (§11.6).
 
 `build.mjs` gains only: `GDC_JSON=<path>` (env) to read a `gdc.json` from

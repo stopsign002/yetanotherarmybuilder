@@ -4,5 +4,197 @@
     "count": 31,
     "verdict": "gdc-converter-bug",
     "reason": "GDC's converter never read GW's `conditional_keyword` table, so GDC has no record of keywords a shared Space Marines datasheet gains in one chapter's army. Dump 995 (and 1008) has 31 rows gated only by requiredRosterFactionKeywordId = the Dark Angels faction keyword: keyword Deathwing on Ancient / Captain / Chaplain / Librarian in Terminator Armour, Terminator Squad, Terminator Assault Squad, Bladeguard Ancient, Bladeguard Veteran Squad, Sternguard Veteran Squad, Vanguard Veteran Squad with Jump Packs, Dreadnought, Ballistus / Brutalis / Redemptor / Death Company Dreadnought, Land Raider (+ Crusader, Redeemer), Repulsor (+ Executioner) — 20; keyword Ravenwing on Captain on Bike, Chaplain on Bike, Invader ATVs, Land Speeder, Outrider Squad, Storm Speeder Hailstrike / Hammerstrike / Thunderstrike, Stormhawk Interceptor, Stormraven Gunship, Stormtalon Gunship — 11. GW's army rules The Deathwing / The Ravenwing say the same in prose. Check: node -e over the dump, data.conditional_keyword filtered on requiredRosterFactionKeywordId with no requiredDetachmentId / requiredAllegianceAbilityId / requiredWarlordMiniatureId. The snapshot side builds chapterKeywords {} (absent); ours {\"Dark Angels\": [keyword]}."
+  },
+  {
+    "match": { "faction": "adepta-sororitas", "path": "units[*].conditionalKeywords" },
+    "count": 3,
+    "verdict": "gdc-converter-bug",
+    "reason": "GDC's converter never read GW's `conditional_keyword` table, so the snapshot side builds `conditionalKeywords: []`. Ours carries the rows gated by a detachment, an allegiance ability or the warlord (docs/CONDITIONAL-KEYWORDS.md): at data 1008: 75 detachment rows (Battleline in named detachments, Shadow Legion, Deathwatch Non-Character, Contagion Engines, Burrower), 245 allegiance rows (Mark of Chaos / Daemonic Allegiance gods, Steel Hammer / Subterranean Assault / Houndpack Lance Character) and 1 warlord row (Tempestus Scions, Bridgehead Strike, Tempestor Prime warlord); allied clones carry their source row's list. Check: the dump's data.conditional_keyword rows with requiredDetachmentId / requiredAllegianceAbilityId / requiredWarlordMiniatureId set."
+  },
+  {
+    "match": { "faction": "adeptus-astartes", "path": "units[*].conditionalKeywords" },
+    "count": 4,
+    "verdict": "gdc-converter-bug",
+    "reason": "GDC's converter never read GW's `conditional_keyword` table, so the snapshot side builds `conditionalKeywords: []`. Ours carries the rows gated by a detachment, an allegiance ability or the warlord (docs/CONDITIONAL-KEYWORDS.md): at data 1008: 75 detachment rows (Battleline in named detachments, Shadow Legion, Deathwatch Non-Character, Contagion Engines, Burrower), 245 allegiance rows (Mark of Chaos / Daemonic Allegiance gods, Steel Hammer / Subterranean Assault / Houndpack Lance Character) and 1 warlord row (Tempestus Scions, Bridgehead Strike, Tempestor Prime warlord); allied clones carry their source row's list. Check: the dump's data.conditional_keyword rows with requiredDetachmentId / requiredAllegianceAbilityId / requiredWarlordMiniatureId set."
+  },
+  {
+    "match": { "faction": "adeptus-custodes", "path": "units[*].conditionalKeywords" },
+    "count": 4,
+    "verdict": "gdc-converter-bug",
+    "reason": "GDC's converter never read GW's `conditional_keyword` table, so the snapshot side builds `conditionalKeywords: []`. Ours carries the rows gated by a detachment, an allegiance ability or the warlord (docs/CONDITIONAL-KEYWORDS.md): at data 1008: 75 detachment rows (Battleline in named detachments, Shadow Legion, Deathwatch Non-Character, Contagion Engines, Burrower), 245 allegiance rows (Mark of Chaos / Daemonic Allegiance gods, Steel Hammer / Subterranean Assault / Houndpack Lance Character) and 1 warlord row (Tempestus Scions, Bridgehead Strike, Tempestor Prime warlord); allied clones carry their source row's list. Check: the dump's data.conditional_keyword rows with requiredDetachmentId / requiredAllegianceAbilityId / requiredWarlordMiniatureId set."
+  },
+  {
+    "match": { "faction": "adeptus-mechanicus", "path": "units[*].conditionalKeywords" },
+    "count": 3,
+    "verdict": "gdc-converter-bug",
+    "reason": "GDC's converter never read GW's `conditional_keyword` table, so the snapshot side builds `conditionalKeywords: []`. Ours carries the rows gated by a detachment, an allegiance ability or the warlord (docs/CONDITIONAL-KEYWORDS.md): at data 1008: 75 detachment rows (Battleline in named detachments, Shadow Legion, Deathwatch Non-Character, Contagion Engines, Burrower), 245 allegiance rows (Mark of Chaos / Daemonic Allegiance gods, Steel Hammer / Subterranean Assault / Houndpack Lance Character) and 1 warlord row (Tempestus Scions, Bridgehead Strike, Tempestor Prime warlord); allied clones carry their source row's list. Check: the dump's data.conditional_keyword rows with requiredDetachmentId / requiredAllegianceAbilityId / requiredWarlordMiniatureId set."
+  },
+  {
+    "match": { "faction": "aeldari", "path": "units[*].conditionalKeywords" },
+    "count": 4,
+    "verdict": "gdc-converter-bug",
+    "reason": "GDC's converter never read GW's `conditional_keyword` table, so the snapshot side builds `conditionalKeywords: []`. Ours carries the rows gated by a detachment, an allegiance ability or the warlord (docs/CONDITIONAL-KEYWORDS.md): at data 1008: 75 detachment rows (Battleline in named detachments, Shadow Legion, Deathwatch Non-Character, Contagion Engines, Burrower), 245 allegiance rows (Mark of Chaos / Daemonic Allegiance gods, Steel Hammer / Subterranean Assault / Houndpack Lance Character) and 1 warlord row (Tempestus Scions, Bridgehead Strike, Tempestor Prime warlord); allied clones carry their source row's list. Check: the dump's data.conditional_keyword rows with requiredDetachmentId / requiredAllegianceAbilityId / requiredWarlordMiniatureId set."
+  },
+  {
+    "match": { "faction": "agents-of-the-imperium", "path": "units[*].conditionalKeywords" },
+    "count": 3,
+    "verdict": "gdc-converter-bug",
+    "reason": "GDC's converter never read GW's `conditional_keyword` table, so the snapshot side builds `conditionalKeywords: []`. Ours carries the rows gated by a detachment, an allegiance ability or the warlord (docs/CONDITIONAL-KEYWORDS.md): at data 1008: 75 detachment rows (Battleline in named detachments, Shadow Legion, Deathwatch Non-Character, Contagion Engines, Burrower), 245 allegiance rows (Mark of Chaos / Daemonic Allegiance gods, Steel Hammer / Subterranean Assault / Houndpack Lance Character) and 1 warlord row (Tempestus Scions, Bridgehead Strike, Tempestor Prime warlord); allied clones carry their source row's list. Check: the dump's data.conditional_keyword rows with requiredDetachmentId / requiredAllegianceAbilityId / requiredWarlordMiniatureId set."
+  },
+  {
+    "match": { "faction": "astra-militarum", "path": "units[*].allegiance" },
+    "count": 8,
+    "verdict": "gdc-converter-bug",
+    "reason": "GDC's converter never read GW's `allegiance_ability_group` / `allegiance_ability` tables or datasheet.allegianceAbilityGroupId, so the snapshot side builds `allegiance: null`. Ours carries the datasheet's group (Mark of Chaos, Daemonic Allegiance, Steel Hammer / Subterranean Assault / Houndpack Lance Keywords) with its options (docs/CONDITIONAL-KEYWORDS.md); allied clones carry their source's group. Check: dump datasheets with allegianceAbilityGroupId set."
+  },
+  {
+    "match": { "faction": "astra-militarum", "path": "units[*].conditionalKeywords" },
+    "count": 12,
+    "verdict": "gdc-converter-bug",
+    "reason": "GDC's converter never read GW's `conditional_keyword` table, so the snapshot side builds `conditionalKeywords: []`. Ours carries the rows gated by a detachment, an allegiance ability or the warlord (docs/CONDITIONAL-KEYWORDS.md): at data 1008: 75 detachment rows (Battleline in named detachments, Shadow Legion, Deathwatch Non-Character, Contagion Engines, Burrower), 245 allegiance rows (Mark of Chaos / Daemonic Allegiance gods, Steel Hammer / Subterranean Assault / Houndpack Lance Character) and 1 warlord row (Tempestus Scions, Bridgehead Strike, Tempestor Prime warlord); allied clones carry their source row's list. Check: the dump's data.conditional_keyword rows with requiredDetachmentId / requiredAllegianceAbilityId / requiredWarlordMiniatureId set."
+  },
+  {
+    "match": { "faction": "chaos-daemons", "path": "units[*].allegiance" },
+    "count": 30,
+    "verdict": "gdc-converter-bug",
+    "reason": "GDC's converter never read GW's `allegiance_ability_group` / `allegiance_ability` tables or datasheet.allegianceAbilityGroupId, so the snapshot side builds `allegiance: null`. Ours carries the datasheet's group (Mark of Chaos, Daemonic Allegiance, Steel Hammer / Subterranean Assault / Houndpack Lance Keywords) with its options (docs/CONDITIONAL-KEYWORDS.md); allied clones carry their source's group. Check: dump datasheets with allegianceAbilityGroupId set."
+  },
+  {
+    "match": { "faction": "chaos-daemons", "path": "units[*].conditionalKeywords" },
+    "count": 49,
+    "verdict": "gdc-converter-bug",
+    "reason": "GDC's converter never read GW's `conditional_keyword` table, so the snapshot side builds `conditionalKeywords: []`. Ours carries the rows gated by a detachment, an allegiance ability or the warlord (docs/CONDITIONAL-KEYWORDS.md): at data 1008: 75 detachment rows (Battleline in named detachments, Shadow Legion, Deathwatch Non-Character, Contagion Engines, Burrower), 245 allegiance rows (Mark of Chaos / Daemonic Allegiance gods, Steel Hammer / Subterranean Assault / Houndpack Lance Character) and 1 warlord row (Tempestus Scions, Bridgehead Strike, Tempestor Prime warlord); allied clones carry their source row's list. Check: the dump's data.conditional_keyword rows with requiredDetachmentId / requiredAllegianceAbilityId / requiredWarlordMiniatureId set."
+  },
+  {
+    "match": { "faction": "chaos-knights", "path": "units[*].allegiance" },
+    "count": 16,
+    "verdict": "gdc-converter-bug",
+    "reason": "GDC's converter never read GW's `allegiance_ability_group` / `allegiance_ability` tables or datasheet.allegianceAbilityGroupId, so the snapshot side builds `allegiance: null`. Ours carries the datasheet's group (Mark of Chaos, Daemonic Allegiance, Steel Hammer / Subterranean Assault / Houndpack Lance Keywords) with its options (docs/CONDITIONAL-KEYWORDS.md); allied clones carry their source's group. Check: dump datasheets with allegianceAbilityGroupId set."
+  },
+  {
+    "match": { "faction": "chaos-knights", "path": "units[*].conditionalKeywords" },
+    "count": 35,
+    "verdict": "gdc-converter-bug",
+    "reason": "GDC's converter never read GW's `conditional_keyword` table, so the snapshot side builds `conditionalKeywords: []`. Ours carries the rows gated by a detachment, an allegiance ability or the warlord (docs/CONDITIONAL-KEYWORDS.md): at data 1008: 75 detachment rows (Battleline in named detachments, Shadow Legion, Deathwatch Non-Character, Contagion Engines, Burrower), 245 allegiance rows (Mark of Chaos / Daemonic Allegiance gods, Steel Hammer / Subterranean Assault / Houndpack Lance Character) and 1 warlord row (Tempestus Scions, Bridgehead Strike, Tempestor Prime warlord); allied clones carry their source row's list. Check: the dump's data.conditional_keyword rows with requiredDetachmentId / requiredAllegianceAbilityId / requiredWarlordMiniatureId set."
+  },
+  {
+    "match": { "faction": "chaos-space-marines", "path": "units[*].allegiance" },
+    "count": 54,
+    "verdict": "gdc-converter-bug",
+    "reason": "GDC's converter never read GW's `allegiance_ability_group` / `allegiance_ability` tables or datasheet.allegianceAbilityGroupId, so the snapshot side builds `allegiance: null`. Ours carries the datasheet's group (Mark of Chaos, Daemonic Allegiance, Steel Hammer / Subterranean Assault / Houndpack Lance Keywords) with its options (docs/CONDITIONAL-KEYWORDS.md); allied clones carry their source's group. Check: dump datasheets with allegianceAbilityGroupId set."
+  },
+  {
+    "match": { "faction": "chaos-space-marines", "path": "units[*].conditionalKeywords" },
+    "count": 73,
+    "verdict": "gdc-converter-bug",
+    "reason": "GDC's converter never read GW's `conditional_keyword` table, so the snapshot side builds `conditionalKeywords: []`. Ours carries the rows gated by a detachment, an allegiance ability or the warlord (docs/CONDITIONAL-KEYWORDS.md): at data 1008: 75 detachment rows (Battleline in named detachments, Shadow Legion, Deathwatch Non-Character, Contagion Engines, Burrower), 245 allegiance rows (Mark of Chaos / Daemonic Allegiance gods, Steel Hammer / Subterranean Assault / Houndpack Lance Character) and 1 warlord row (Tempestus Scions, Bridgehead Strike, Tempestor Prime warlord); allied clones carry their source row's list. Check: the dump's data.conditional_keyword rows with requiredDetachmentId / requiredAllegianceAbilityId / requiredWarlordMiniatureId set."
+  },
+  {
+    "match": { "faction": "death-guard", "path": "units[*].allegiance" },
+    "count": 6,
+    "verdict": "gdc-converter-bug",
+    "reason": "GDC's converter never read GW's `allegiance_ability_group` / `allegiance_ability` tables or datasheet.allegianceAbilityGroupId, so the snapshot side builds `allegiance: null`. Ours carries the datasheet's group (Mark of Chaos, Daemonic Allegiance, Steel Hammer / Subterranean Assault / Houndpack Lance Keywords) with its options (docs/CONDITIONAL-KEYWORDS.md); allied clones carry their source's group. Check: dump datasheets with allegianceAbilityGroupId set."
+  },
+  {
+    "match": { "faction": "death-guard", "path": "units[*].conditionalKeywords" },
+    "count": 12,
+    "verdict": "gdc-converter-bug",
+    "reason": "GDC's converter never read GW's `conditional_keyword` table, so the snapshot side builds `conditionalKeywords: []`. Ours carries the rows gated by a detachment, an allegiance ability or the warlord (docs/CONDITIONAL-KEYWORDS.md): at data 1008: 75 detachment rows (Battleline in named detachments, Shadow Legion, Deathwatch Non-Character, Contagion Engines, Burrower), 245 allegiance rows (Mark of Chaos / Daemonic Allegiance gods, Steel Hammer / Subterranean Assault / Houndpack Lance Character) and 1 warlord row (Tempestus Scions, Bridgehead Strike, Tempestor Prime warlord); allied clones carry their source row's list. Check: the dump's data.conditional_keyword rows with requiredDetachmentId / requiredAllegianceAbilityId / requiredWarlordMiniatureId set."
+  },
+  {
+    "match": { "faction": "drukhari", "path": "units[*].conditionalKeywords" },
+    "count": 1,
+    "verdict": "gdc-converter-bug",
+    "reason": "GDC's converter never read GW's `conditional_keyword` table, so the snapshot side builds `conditionalKeywords: []`. Ours carries the rows gated by a detachment, an allegiance ability or the warlord (docs/CONDITIONAL-KEYWORDS.md): at data 1008: 75 detachment rows (Battleline in named detachments, Shadow Legion, Deathwatch Non-Character, Contagion Engines, Burrower), 245 allegiance rows (Mark of Chaos / Daemonic Allegiance gods, Steel Hammer / Subterranean Assault / Houndpack Lance Character) and 1 warlord row (Tempestus Scions, Bridgehead Strike, Tempestor Prime warlord); allied clones carry their source row's list. Check: the dump's data.conditional_keyword rows with requiredDetachmentId / requiredAllegianceAbilityId / requiredWarlordMiniatureId set."
+  },
+  {
+    "match": { "faction": "emperors-children", "path": "units[*].allegiance" },
+    "count": 6,
+    "verdict": "gdc-converter-bug",
+    "reason": "GDC's converter never read GW's `allegiance_ability_group` / `allegiance_ability` tables or datasheet.allegianceAbilityGroupId, so the snapshot side builds `allegiance: null`. Ours carries the datasheet's group (Mark of Chaos, Daemonic Allegiance, Steel Hammer / Subterranean Assault / Houndpack Lance Keywords) with its options (docs/CONDITIONAL-KEYWORDS.md); allied clones carry their source's group. Check: dump datasheets with allegianceAbilityGroupId set."
+  },
+  {
+    "match": { "faction": "emperors-children", "path": "units[*].conditionalKeywords" },
+    "count": 7,
+    "verdict": "gdc-converter-bug",
+    "reason": "GDC's converter never read GW's `conditional_keyword` table, so the snapshot side builds `conditionalKeywords: []`. Ours carries the rows gated by a detachment, an allegiance ability or the warlord (docs/CONDITIONAL-KEYWORDS.md): at data 1008: 75 detachment rows (Battleline in named detachments, Shadow Legion, Deathwatch Non-Character, Contagion Engines, Burrower), 245 allegiance rows (Mark of Chaos / Daemonic Allegiance gods, Steel Hammer / Subterranean Assault / Houndpack Lance Character) and 1 warlord row (Tempestus Scions, Bridgehead Strike, Tempestor Prime warlord); allied clones carry their source row's list. Check: the dump's data.conditional_keyword rows with requiredDetachmentId / requiredAllegianceAbilityId / requiredWarlordMiniatureId set."
+  },
+  {
+    "match": { "faction": "genestealer-cults", "path": "units[*].allegiance" },
+    "count": 9,
+    "verdict": "gdc-converter-bug",
+    "reason": "GDC's converter never read GW's `allegiance_ability_group` / `allegiance_ability` tables or datasheet.allegianceAbilityGroupId, so the snapshot side builds `allegiance: null`. Ours carries the datasheet's group (Mark of Chaos, Daemonic Allegiance, Steel Hammer / Subterranean Assault / Houndpack Lance Keywords) with its options (docs/CONDITIONAL-KEYWORDS.md); allied clones carry their source's group. Check: dump datasheets with allegianceAbilityGroupId set."
+  },
+  {
+    "match": { "faction": "genestealer-cults", "path": "units[*].conditionalKeywords" },
+    "count": 10,
+    "verdict": "gdc-converter-bug",
+    "reason": "GDC's converter never read GW's `conditional_keyword` table, so the snapshot side builds `conditionalKeywords: []`. Ours carries the rows gated by a detachment, an allegiance ability or the warlord (docs/CONDITIONAL-KEYWORDS.md): at data 1008: 75 detachment rows (Battleline in named detachments, Shadow Legion, Deathwatch Non-Character, Contagion Engines, Burrower), 245 allegiance rows (Mark of Chaos / Daemonic Allegiance gods, Steel Hammer / Subterranean Assault / Houndpack Lance Character) and 1 warlord row (Tempestus Scions, Bridgehead Strike, Tempestor Prime warlord); allied clones carry their source row's list. Check: the dump's data.conditional_keyword rows with requiredDetachmentId / requiredAllegianceAbilityId / requiredWarlordMiniatureId set."
+  },
+  {
+    "match": { "faction": "grey-knights", "path": "units[*].conditionalKeywords" },
+    "count": 3,
+    "verdict": "gdc-converter-bug",
+    "reason": "GDC's converter never read GW's `conditional_keyword` table, so the snapshot side builds `conditionalKeywords: []`. Ours carries the rows gated by a detachment, an allegiance ability or the warlord (docs/CONDITIONAL-KEYWORDS.md): at data 1008: 75 detachment rows (Battleline in named detachments, Shadow Legion, Deathwatch Non-Character, Contagion Engines, Burrower), 245 allegiance rows (Mark of Chaos / Daemonic Allegiance gods, Steel Hammer / Subterranean Assault / Houndpack Lance Character) and 1 warlord row (Tempestus Scions, Bridgehead Strike, Tempestor Prime warlord); allied clones carry their source row's list. Check: the dump's data.conditional_keyword rows with requiredDetachmentId / requiredAllegianceAbilityId / requiredWarlordMiniatureId set."
+  },
+  {
+    "match": { "faction": "imperial-knights", "path": "units[*].conditionalKeywords" },
+    "count": 3,
+    "verdict": "gdc-converter-bug",
+    "reason": "GDC's converter never read GW's `conditional_keyword` table, so the snapshot side builds `conditionalKeywords: []`. Ours carries the rows gated by a detachment, an allegiance ability or the warlord (docs/CONDITIONAL-KEYWORDS.md): at data 1008: 75 detachment rows (Battleline in named detachments, Shadow Legion, Deathwatch Non-Character, Contagion Engines, Burrower), 245 allegiance rows (Mark of Chaos / Daemonic Allegiance gods, Steel Hammer / Subterranean Assault / Houndpack Lance Character) and 1 warlord row (Tempestus Scions, Bridgehead Strike, Tempestor Prime warlord); allied clones carry their source row's list. Check: the dump's data.conditional_keyword rows with requiredDetachmentId / requiredAllegianceAbilityId / requiredWarlordMiniatureId set."
+  },
+  {
+    "match": { "faction": "leagues-of-votann", "path": "units[*].conditionalKeywords" },
+    "count": 1,
+    "verdict": "gdc-converter-bug",
+    "reason": "GDC's converter never read GW's `conditional_keyword` table, so the snapshot side builds `conditionalKeywords: []`. Ours carries the rows gated by a detachment, an allegiance ability or the warlord (docs/CONDITIONAL-KEYWORDS.md): at data 1008: 75 detachment rows (Battleline in named detachments, Shadow Legion, Deathwatch Non-Character, Contagion Engines, Burrower), 245 allegiance rows (Mark of Chaos / Daemonic Allegiance gods, Steel Hammer / Subterranean Assault / Houndpack Lance Character) and 1 warlord row (Tempestus Scions, Bridgehead Strike, Tempestor Prime warlord); allied clones carry their source row's list. Check: the dump's data.conditional_keyword rows with requiredDetachmentId / requiredAllegianceAbilityId / requiredWarlordMiniatureId set."
+  },
+  {
+    "match": { "faction": "orks", "path": "units[*].conditionalKeywords" },
+    "count": 3,
+    "verdict": "gdc-converter-bug",
+    "reason": "GDC's converter never read GW's `conditional_keyword` table, so the snapshot side builds `conditionalKeywords: []`. Ours carries the rows gated by a detachment, an allegiance ability or the warlord (docs/CONDITIONAL-KEYWORDS.md): at data 1008: 75 detachment rows (Battleline in named detachments, Shadow Legion, Deathwatch Non-Character, Contagion Engines, Burrower), 245 allegiance rows (Mark of Chaos / Daemonic Allegiance gods, Steel Hammer / Subterranean Assault / Houndpack Lance Character) and 1 warlord row (Tempestus Scions, Bridgehead Strike, Tempestor Prime warlord); allied clones carry their source row's list. Check: the dump's data.conditional_keyword rows with requiredDetachmentId / requiredAllegianceAbilityId / requiredWarlordMiniatureId set."
+  },
+  {
+    "match": { "faction": "tau-empire", "path": "units[*].conditionalKeywords" },
+    "count": 1,
+    "verdict": "gdc-converter-bug",
+    "reason": "GDC's converter never read GW's `conditional_keyword` table, so the snapshot side builds `conditionalKeywords: []`. Ours carries the rows gated by a detachment, an allegiance ability or the warlord (docs/CONDITIONAL-KEYWORDS.md): at data 1008: 75 detachment rows (Battleline in named detachments, Shadow Legion, Deathwatch Non-Character, Contagion Engines, Burrower), 245 allegiance rows (Mark of Chaos / Daemonic Allegiance gods, Steel Hammer / Subterranean Assault / Houndpack Lance Character) and 1 warlord row (Tempestus Scions, Bridgehead Strike, Tempestor Prime warlord); allied clones carry their source row's list. Check: the dump's data.conditional_keyword rows with requiredDetachmentId / requiredAllegianceAbilityId / requiredWarlordMiniatureId set."
+  },
+  {
+    "match": { "faction": "thousand-sons", "path": "units[*].allegiance" },
+    "count": 6,
+    "verdict": "gdc-converter-bug",
+    "reason": "GDC's converter never read GW's `allegiance_ability_group` / `allegiance_ability` tables or datasheet.allegianceAbilityGroupId, so the snapshot side builds `allegiance: null`. Ours carries the datasheet's group (Mark of Chaos, Daemonic Allegiance, Steel Hammer / Subterranean Assault / Houndpack Lance Keywords) with its options (docs/CONDITIONAL-KEYWORDS.md); allied clones carry their source's group. Check: dump datasheets with allegianceAbilityGroupId set."
+  },
+  {
+    "match": { "faction": "thousand-sons", "path": "units[*].conditionalKeywords" },
+    "count": 8,
+    "verdict": "gdc-converter-bug",
+    "reason": "GDC's converter never read GW's `conditional_keyword` table, so the snapshot side builds `conditionalKeywords: []`. Ours carries the rows gated by a detachment, an allegiance ability or the warlord (docs/CONDITIONAL-KEYWORDS.md): at data 1008: 75 detachment rows (Battleline in named detachments, Shadow Legion, Deathwatch Non-Character, Contagion Engines, Burrower), 245 allegiance rows (Mark of Chaos / Daemonic Allegiance gods, Steel Hammer / Subterranean Assault / Houndpack Lance Character) and 1 warlord row (Tempestus Scions, Bridgehead Strike, Tempestor Prime warlord); allied clones carry their source row's list. Check: the dump's data.conditional_keyword rows with requiredDetachmentId / requiredAllegianceAbilityId / requiredWarlordMiniatureId set."
+  },
+  {
+    "match": { "faction": "tyranids", "path": "units[*].allegiance" },
+    "count": 1,
+    "verdict": "gdc-converter-bug",
+    "reason": "GDC's converter never read GW's `allegiance_ability_group` / `allegiance_ability` tables or datasheet.allegianceAbilityGroupId, so the snapshot side builds `allegiance: null`. Ours carries the datasheet's group (Mark of Chaos, Daemonic Allegiance, Steel Hammer / Subterranean Assault / Houndpack Lance Keywords) with its options (docs/CONDITIONAL-KEYWORDS.md); allied clones carry their source's group. Check: dump datasheets with allegianceAbilityGroupId set."
+  },
+  {
+    "match": { "faction": "tyranids", "path": "units[*].conditionalKeywords" },
+    "count": 4,
+    "verdict": "gdc-converter-bug",
+    "reason": "GDC's converter never read GW's `conditional_keyword` table, so the snapshot side builds `conditionalKeywords: []`. Ours carries the rows gated by a detachment, an allegiance ability or the warlord (docs/CONDITIONAL-KEYWORDS.md): at data 1008: 75 detachment rows (Battleline in named detachments, Shadow Legion, Deathwatch Non-Character, Contagion Engines, Burrower), 245 allegiance rows (Mark of Chaos / Daemonic Allegiance gods, Steel Hammer / Subterranean Assault / Houndpack Lance Character) and 1 warlord row (Tempestus Scions, Bridgehead Strike, Tempestor Prime warlord); allied clones carry their source row's list. Check: the dump's data.conditional_keyword rows with requiredDetachmentId / requiredAllegianceAbilityId / requiredWarlordMiniatureId set."
+  },
+  {
+    "match": { "faction": "world-eaters", "path": "units[*].allegiance" },
+    "count": 6,
+    "verdict": "gdc-converter-bug",
+    "reason": "GDC's converter never read GW's `allegiance_ability_group` / `allegiance_ability` tables or datasheet.allegianceAbilityGroupId, so the snapshot side builds `allegiance: null`. Ours carries the datasheet's group (Mark of Chaos, Daemonic Allegiance, Steel Hammer / Subterranean Assault / Houndpack Lance Keywords) with its options (docs/CONDITIONAL-KEYWORDS.md); allied clones carry their source's group. Check: dump datasheets with allegianceAbilityGroupId set."
+  },
+  {
+    "match": { "faction": "world-eaters", "path": "units[*].conditionalKeywords" },
+    "count": 9,
+    "verdict": "gdc-converter-bug",
+    "reason": "GDC's converter never read GW's `conditional_keyword` table, so the snapshot side builds `conditionalKeywords: []`. Ours carries the rows gated by a detachment, an allegiance ability or the warlord (docs/CONDITIONAL-KEYWORDS.md): at data 1008: 75 detachment rows (Battleline in named detachments, Shadow Legion, Deathwatch Non-Character, Contagion Engines, Burrower), 245 allegiance rows (Mark of Chaos / Daemonic Allegiance gods, Steel Hammer / Subterranean Assault / Houndpack Lance Character) and 1 warlord row (Tempestus Scions, Bridgehead Strike, Tempestor Prime warlord); allied clones carry their source row's list. Check: the dump's data.conditional_keyword rows with requiredDetachmentId / requiredAllegianceAbilityId / requiredWarlordMiniatureId set."
   }
 ]

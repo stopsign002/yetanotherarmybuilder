@@ -138,7 +138,9 @@ Grouped by user intent. One row per feature; the module path is the search targe
 | Build | Space Marine chapter roster delineation (generic vs chapter split) | `js/app/sm-chapter-filter.js` |
 | Build | Allied units on the host faction's roster | `pipeline/build.mjs` (rules from the pinned 40kdc `alliedRules`), `js/app/allies.js` |
 | Build | Army Rules + Detachment Rule + Enhancements + Stratagems panel | `js/ui/faction-rules.js` |
-| Build | Composition validation (Rule of Three, no warlord) | `js/app/validation.js` |
+| Build | Composition validation (Rule of Three, no Character, allegiance picks) | `js/app/validation.js` |
+| Build | Effective keywords: printed + chapter + detachment / allegiance / warlord grants (`docs/CONDITIONAL-KEYWORDS.md`) | `js/app/effective-keywords.js` |
+| Build | Allegiance picker (Mark of Chaos …) and Warlord toggle on an army entry | `js/ui/army-role.js`, `css/army-list.css` |
 | Build | King of the Coliseum format box (600pt rules + live list checks) | `js/app/kotc.js` |
 | Build | "Fits budget" roster filter chip | `js/app/fits-budget.js` |
 | Build | Split a stacked army entry (`count > 1`) so each can take its own Leader | `js/app/split-entry.js`, `js/ui/army-list.js` |

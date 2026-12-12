@@ -51,7 +51,7 @@ Where the neighbouring topics live (not restated here):
 - **Depends on:** `Army`, native `CompressionStream`, `localStorage`.
 - **Storage:** `localStorage.yaab_armies` (Array of `Army.toJSON()`), legacy `yaab_factions` (kept for back-compat, unused on read path).
 - **DOM:** none.
-- **Notes:** `YAAB1:` v2 export format is contract — bookmarked share URLs depend on it. Don't break.
+- **Notes:** `YAAB1:` v2 export format is contract — bookmarked share URLs depend on it. Don't break. Entry tuple slots: `[unitId, count, selectedPts, enhPairs, [entryId, parentId|0], wargearTriples, customName, loadoutPairs, allegiance]`; a slot (and so every earlier one) is written only when some entry in the army uses it or a later one, so an army without them encodes byte-identically to older codes. Top-level `fd` (Force Disposition id) and `w` (the warlord, as an index into `e`) are omitted when unset. Old clients ignore slots and keys they do not destructure.
 
 ### `js/army.js`
 - **Purpose:** Data model. `Army` (units + selections) + `ArmyManager` (CRUD over `localStorage.yaab_armies`).
@@ -59,7 +59,7 @@ Where the neighbouring topics live (not restated here):
 - **Depends on:** `Storage.saveFactionData` / `loadFactionData`.
 - **Storage:** `localStorage.yaab_armies` (via Storage layer).
 - **DOM:** none.
-- **Notes:** `toJSON()` MUST include `createdAt` and `updatedAt`. The constructor MUST accept them. Every `fromJSON` path that drops the timestamps breaks cross-device sync (every load looks "newer" → uploads stale → clobbers other devices). See `docs/SYNC.md`.
+- **Notes:** Entries may carry `allegiance` (the chosen allegiance option name: `setAllegiance`, part of `addUnit`'s stacking key) and the army `warlordEntryId` (`setWarlord`, cleared by `removeEntry`); both are `undefined` when unset so they drop out of `toJSON` and older armies serialise byte-identically (`docs/CONDITIONAL-KEYWORDS.md`). `toJSON()` MUST include `createdAt` and `updatedAt`. The constructor MUST accept them. Every `fromJSON` path that drops the timestamps breaks cross-device sync (every load looks "newer" → uploads stale → clobbers other devices). See `docs/SYNC.md`.
 
 ---
 
@@ -201,10 +201,18 @@ Where the neighbouring topics live (not restated here):
 - **DOM:** `cmdp-*` classes (backdrop, input, list, footer, help modal).
 - **Notes:** Results capped to 40, grouped (Actions, Factions, Detachments, Units). Tab cycles groups. Empty query suppresses the units flood. Help overlay stacks on top of palette (palette closes first on Escape). Feature modules add commands via `App.hooks.paletteCommands` (`{ id, label, hint?, run() }` or a function returning them), resolved at open time — never by editing this file. Picking a unit switches to Build mode first, since the Details pane lives there.
 
+### `js/app/effective-keywords.js`
+- **Purpose:** The one way to get an army entry's keywords: printed `keywords` + the army chapter's `chapterKeywords` + the `conditionalKeywords` whose detachment / allegiance / warlord condition the army meets (`docs/CONDITIONAL-KEYWORDS.md`).
+- **Exports:** `App.effectiveKeywords(entryOrUnit, army?)` (a NEW array each call, cached per entry/unit + selection; `army` defaults to the current army; a bare unit gets no allegiance grants), `App.hasEffectiveKeyword(entryOrUnit, kw, army?)`, `App.entryAllegiance(entry, army?)` → `{ al, active, option } | null`, `App.isWarlord(entry, army?)`, `App.allegianceWarnings(army)`.
+- **Depends on:** `App.state` (`currentArmy`, `selectedDetachments`, `selectedChapter`, `factionFilter`). Never mutates `entry.unitData`.
+- **Storage:** none (reads `entry.allegiance`, `army.warlordEntryId`, `army.detachmentNames`).
+- **DOM:** none.
+- **Consumed by:** `validation.js`, `kotc.js`, `ui/detail.js` (keyword chips, enhancement eligibility), `ui/cards-mode.js` (keyword footer), `tts-export.js`, `ui/roster.js` (keyword chips), `ui/army-role.js`.
+
 ### `js/app/validation.js`
-- **Purpose:** Advisory 10e composition checks (Rule of Three, no warlord).
+- **Purpose:** Advisory 11e composition checks (Rule of Three, enhancements, a Character, allied points, unpicked mandatory allegiance and allegiance-group limits).
 - **Exports:** Validation checker + warnings UI.
-- **Depends on:** `App.state`, `App.hooks` (`armyChange`).
+- **Depends on:** `App.state`, `App.hooks` (`armyChange`, `selectionChange`: detachments change keywords), `App.effectiveKeywords`, `App.allegianceWarnings`.
 - **Storage:** none.
 - **DOM:** `validation-*` classes.
 - **Notes:** Non-blocking. Warnings appear in left panel as a list.
@@ -215,7 +223,7 @@ Where the neighbouring topics live (not restated here):
 - **Depends on:** `App.state` (`currentArmy`, `selectedDetachments`), `App.hooks` (`bootstrap`, `armyChange`, `selectionChange`), `App.getAvailableDetachments`, `UI.renderArmyList`, `UI.escapeHtml`.
 - **Storage:** `yaab_kotc_enabled` (localStorage, `'1'`/`'0'`). Open/closed state via `details-persist.js`.
 - **DOM:** `#kotc-section` / `#kotc-summary` badge `#kotc-status` / `#kotc-body`, `css/kotc.css`.
-- **Notes:** Eight checks — 600 pts, exactly one detachment, a warlord, 2 Infantry units (warlord excluded), no Epic Heroes, nothing above T9, at most one T9 unit, Battleline ×2 / everything else ×1. Advisory only, like `validation.js` — nothing is blocked. yaab has no per-entry warlord flag, so the warlord/Infantry checks assume the arrangement most favourable to the player (a non-Infantry Character carries the warlord role if one exists). Rules render in a neutral state until the checkbox is ticked and the army has units. Detachment toggles don't fire `selectionChange`, so it also listens for `.detachment-row-cb` changes.
+- **Notes:** Eight checks — 600 pts, exactly one detachment, a warlord, 2 Infantry units (warlord excluded), no Epic Heroes, nothing above T9, at most one T9 unit, Battleline ×2 / everything else ×1. Advisory only, like `validation.js` — nothing is blocked. Keywords are each entry's effective keywords (`App.effectiveKeywords`), so a detachment's Battleline counts for the copy cap. The warlord/Infantry checks do not read the army's chosen warlord (`army.warlordEntryId`); they assume the arrangement most favourable to the player (a non-Infantry Character carries the warlord role if one exists). Rules render in a neutral state until the checkbox is ticked and the army has units. Detachment toggles reach it through `selectionChange`.
 
 ### `js/app/history.js`
 - **Purpose:** Undo/redo snapshot stack driven by `armyChange`.
@@ -419,6 +427,14 @@ Where the neighbouring topics live (not restated here):
 - **Consumed by:** `storage.js` (YAAB1 7th tuple slot, text + CSV export), `ui/army-list.js`, `ui/cards-mode.js` (card header + the per-card options panel).
 - **Notes:** Every touchpoint in `reserves.js` / `cards-mode.js` is guarded (`App.CustomNames && …`), so a load failure degrades to pre-feature behaviour. Naming is a **split**, not an addition — `reserves.js`'s points badge, empty-state note, owned-types count and "⚠ owns N" warning all add `countFor()` back in so the totals are unchanged by naming.
 
+### `js/ui/army-role.js`
+- **Purpose:** The allegiance picker (one toggle button per option of the unit's ACTIVE `allegiance` group: Mark of Chaos, Daemonic Allegiance, a detachment's Character pick) and the Warlord toggle (on an entry whose effective keywords include CHARACTER; one per army) for the army entry open in the Details pane, plus "Warlord" / allegiance badges on army-list entries. `docs/CONDITIONAL-KEYWORDS.md`.
+- **Exports:** nothing. Registers `bootstrap`, `selectionChange`, `armyChange`.
+- **Depends on:** `effective-keywords.js` (`App.entryAllegiance`, `App.hasEffectiveKeyword`, `App.isWarlord`), `army.js` (`setAllegiance`, `setWarlord`), `App.state` (`currentArmy`, `selectedArmyEntryIndex`, `armyManager`), `UI.renderArmyList`, `UI.renderUnitDetail`, `App.getActiveEnhancements`, `App.renderUnitRosterWithContext`.
+- **Storage:** none of its own; writes `entry.allegiance` / `army.warlordEntryId` in `yaab_armies`.
+- **DOM:** `#unit-detail-panel` (MutationObserver → `.army-role-widget` appended inside `.detail-add-section`, after the custom-name widget), `#army-entry-list` (MutationObserver → `.army-role-badge` in `.army-enh-badges`). Buttons are `.btn.btn-sm` (`.btn-outline` off, `.btn-accent` on); layout in `css/army-list.css`.
+- **Notes:** Re-renders the roster once per detachment change while a keyword chip is filtering, so the Battleline chip follows the detachment.
+
 ### `js/app/split-entry.js`
 - **Purpose:** The "peel one copy off" icon button on any army-list entry showing `count > 1`. `Army.addUnit` merges plain duplicates into one entry with a quantity, but everything that gives a unit its own identity — the attachment graph, a custom name, an enhancement — hangs off the ENTRY, so a stacked squad cannot take its own Leader. This is the way back out of a stack.
 - **Exports:** nothing. Pushes one action onto `App.hooks.armyEntryActions`.
@@ -605,12 +621,12 @@ Where the neighbouring topics live (not restated here):
 - **Depends on:** `App.hooks.cardClassContributors`, `App.hooks.rosterFilters`, `App.PointsFilter.TOKEN_RE`.
 - **Storage:** none (module-local `R` state object holds chip state and rendered cursor).
 - **DOM:** `#unit-grid`, `#roster-empty`, `#unit-count-badge`, `#roster-filter-chips`.
-- **Notes:** `INITIAL_PAGE=120`, `APPEND_PAGE=80`, `SCROLL_APPEND_PX=400`. Role chips cycle `undefined → 'include' → 'exclude' → undefined`. Search AND-ed across name/keywords/faction. Strips points-comparator tokens before name matching.
+- **Notes:** `INITIAL_PAGE=120`, `APPEND_PAGE=80`, `SCROLL_APPEND_PX=400`. Role chips cycle `undefined → 'include' → 'exclude' → undefined`. Role chips match the unit's effective keywords (`App.effectiveKeywords`), so the Battleline chip follows the selected detachment. Search AND-ed across name/keywords/faction. Strips points-comparator tokens before name matching.
 
 ### `js/ui/detail.js`
 - **Purpose:** Right-panel unit + rule detail rendering. Owns Led-By reverse index.
 - **Exports:** `UI.renderUnitDetail`, `UI.renderRuleDetail`, `UI.clearUnitDetail`.
-- **Depends on:** `App.state` (allUnits for Led-By index, factionsVersion for cache invalidation), GDC unit data (`gdcLoadout`, `gdcWargear`, `gdcMeleeWeapons`, `gdcRangedWeapons`).
+- **Depends on:** `App.state` (allUnits for Led-By index, factionsVersion for cache invalidation), `App.effectiveKeywords` (keyword chips and enhancement eligibility use the open entry's, or the unit's, effective keywords; Waha's browse view shows printed keywords), GDC unit data (`gdcLoadout`, `gdcWargear`, `gdcMeleeWeapons`, `gdcRangedWeapons`).
 - **Storage:** none.
 - **DOM:** `#unit-detail-panel`, `#unit-detail-empty`, rule-detail modals, `.detail-section.detail-stats-section`, `.detail-section.detail-weapons-section`, `.detail-banner`, `.detail-add-section`.
 - **Notes:** Lazy Led-By index rebuilt only when `state.factionsVersion` advances. Weapon keyword glossary harvested from every weapon's `_keywordDefs` for tooltip resolution. Stats aliases resolved per canonical name. Invuln save extracted from abilities if not in stats. Transport capacity pulled into dedicated section.

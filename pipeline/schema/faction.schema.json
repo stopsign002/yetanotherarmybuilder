@@ -48,6 +48,8 @@
      "wargearProfile",
      "keywords",
      "chapterKeywords",
+     "conditionalKeywords",
+     "allegiance",
      "wargearOptions",
      "points",
      "pointsOptions",
@@ -567,6 +569,42 @@
      },
      "chapterKeywords": {
       "type": "object"
+     },
+     "conditionalKeywords": {
+      "type": "array",
+      "items": {
+       "type": "object",
+       "required": ["keyword", "detachment", "allegiance", "warlord"],
+       "properties": {
+        "keyword": { "type": "string", "minLength": 1 },
+        "detachment": { "type": ["string", "null"] },
+        "allegiance": { "type": ["string", "null"] },
+        "warlord": { "type": ["string", "null"] }
+       }
+      }
+     },
+     "allegiance": {
+      "type": ["object", "null"],
+      "required": ["group", "mandatory", "detachment", "min", "max", "options"],
+      "properties": {
+       "group": { "type": "string", "minLength": 1 },
+       "mandatory": { "type": "boolean" },
+       "detachment": { "type": ["string", "null"] },
+       "min": { "type": ["integer", "null"] },
+       "max": { "type": ["integer", "null"] },
+       "options": {
+        "type": "array",
+        "minItems": 1,
+        "items": {
+         "type": "object",
+         "required": ["name", "wargear"],
+         "properties": {
+          "name": { "type": "string", "minLength": 1 },
+          "wargear": { "type": ["string", "null"] }
+         }
+        }
+       }
+      }
      },
      "wargearOptions": {
       "type": "array"

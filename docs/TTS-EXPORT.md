@@ -73,8 +73,10 @@ unit shape):
   description); `unit.wargearAbilities[]` as "Wargear" abilityAssets.
   Weapon keywords (`weapon.Keywords` split on ", ") → abilityAssets on the
   weapon with text from `weapon._keywordDefs[k]` (empty text allowed).
-- **Keywords**: `keywords.Faction` = `[UI.factionShort(unit._factionName)]`
-  plus the allegiance word if present in `unit.keywords` (Imperium, Chaos,
+- **Keywords**: from the entry's effective keywords (`App.effectiveKeywords`:
+  printed + chapter + detachment / allegiance / warlord grants,
+  `docs/CONDITIONAL-KEYWORDS.md`). `keywords.Faction` = `[UI.factionShort(unit._factionName)]`
+  plus the allegiance word if present in them (Imperium, Chaos,
   Xenos, Aeldari …: whatever `cards-mode.js` uses for its FACTION KEYWORDS
   footer — reuse that helper or copy its rule); `keywords.Keywords` = the rest.
 - Markdown in texts (`**bold**`) is stripped to plain text (`UI.mdPlain`).

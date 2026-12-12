@@ -45,7 +45,11 @@ window.Storage = (() => {
   // Format: `YAAB1:<base64url(deflate-raw(JSON))>`
   // The JSON is a compact v2 object that stores only selections:
   //   { v:2, n:name, f:factionName, c:chapter?, p:pointsLimit, d:detachment?,
-  //     e:[[unitId, count, selectedPts?, [[enhName, enhPts], ...]?], ...] }
+  //     e:[[unitId, count, selectedPts?, [[enhName, enhPts], ...]?], ...],
+  //     w:warlordIndex? }
+  // The optional later tuple slots (attachments, wargear, custom name,
+  // loadout, allegiance) and `fd` / `w` are written only when the army uses
+  // them, so an army without them encodes byte-identically to older codes.
   // Unit data is rehydrated from the live faction catalogue at import time.
   // Raw JSON ({...) and pre-v2 YAAB1: codes (full serialized Army) are still
   // accepted by importArmyFromString for backward compatibility.
@@ -127,6 +131,15 @@ window.Storage = (() => {
     // and ignore it.
     const kebab = s => String(s || '').toLowerCase().replace(/[‘’']/g, '').replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '');
     const hasLoadout = (army.entries || []).some(e => e && Array.isArray(e.loadout));
+    // 9th slot: the entry's chosen allegiance option name (a Mark of Chaos,
+    // docs/CONDITIONAL-KEYWORDS.md), `null` when none. Same army-wide flag
+    // pattern: only an army with at least one pick writes it (and so every
+    // earlier slot); old clients destructure eight slots and ignore it.
+    const hasAllegiance = (army.entries || []).some(e => e && typeof e.allegiance === 'string' && e.allegiance);
+    // `w`: the warlord as an INDEX into `e` (not an entryId, so it does not
+    // force the 5th slot on). Omitted when the army has no warlord.
+    const wIdx = army.warlordEntryId ? (army.entries || []).findIndex(e => e && e.entryId === army.warlordEntryId) : -1;
+    if (wIdx >= 0) data.w = wIdx;
     data.e = (army.entries || []).map(entry => {
       const tuple = [entry.unitId, entry.count];
       const enhs = (entry.enhancements || []).map(e => [e.name, e.pts || 0]);
@@ -139,7 +152,7 @@ window.Storage = (() => {
       // emit selectedPts + enhPairs as placeholders even when empty so
       // the 5th slot lands at index 4. Same domino when the wargear slot
       // (index 5) is in play.
-      const later = hasLoadout;   // a slot after the name forces every earlier one
+      const later = hasLoadout || hasAllegiance;   // a slot after the name forces every earlier one
       if (hasAttachments || hasWargear || hasCustomNames || later || hasPts || hasEnh) tuple.push(hasPts ? entry.selectedPts : null);
       if (hasAttachments || hasWargear || hasCustomNames || later || hasEnh)           tuple.push(hasEnh ? enhs : null);
       if (hasAttachments || hasWargear || hasCustomNames || later) {
@@ -155,6 +168,7 @@ window.Storage = (() => {
                 : (kebab(x.name) === x.id ? [x.id, x.count] : [x.id, x.count, x.name])))
           : null);
       }
+      if (hasAllegiance) tuple.push((typeof entry.allegiance === 'string' && entry.allegiance) ? entry.allegiance : null);
       return tuple;
     });
     return data;
@@ -244,7 +258,7 @@ window.Storage = (() => {
       return Army.cleanLoadout(list) || [];
     };
     const entries = (data.e || []).map(tuple => {
-      const [unitId, count = 1, selectedPts = null, enhPairs = null, attachPair = null, wgTriples = null, customName = null, loadoutPairs = null] = tuple;
+      const [unitId, count = 1, selectedPts = null, enhPairs = null, attachPair = null, wgTriples = null, customName = null, loadoutPairs = null, allegiance = null] = tuple;
       const unitData = _findUnit(factions, lookupOrder, unitId);
       if (!unitData) {
         throw new Error(`Unit "${unitId}" from "${displayFaction}" is not loaded yet. Wait for background loading to finish, then try again.`);
@@ -279,6 +293,9 @@ window.Storage = (() => {
         customName: (typeof customName === 'string' && customName.trim())
           ? customName.trim().slice(0, 60)
           : undefined,
+        allegiance: (typeof allegiance === 'string' && allegiance.trim())
+          ? allegiance.trim().slice(0, 60)
+          : undefined,
         entryId,
         attachedToEntryId,
       };
@@ -293,6 +310,8 @@ window.Storage = (() => {
       pointsLimit: data.p || 2000,
       entries,
     });
+    // `w` is an index into `e`; the constructor has minted any missing entryId.
+    if (Number.isInteger(data.w) && army.entries[data.w]) army.warlordEntryId = army.entries[data.w].entryId;
     return { army, chapter: data.c || null, detachment: detachmentNames };
   }
 

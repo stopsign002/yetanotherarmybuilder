@@ -41,12 +41,18 @@
   }
 
   // ---------------------------------------------------------------------------
-  // Unit helpers — keywords are a flat string array on unitData (dc-adapter),
-  // but stay tolerant of the {name} object shape older snapshots could carry.
+  // Unit helpers — an entry's EFFECTIVE keywords (js/app/effective-keywords.js:
+  // printed + chapter + detachment / allegiance / warlord grants), so a
+  // detachment's Battleline doubles the copy cap. Tolerant of the {name}
+  // object shape older snapshots could carry. `evalArmy` is the army the
+  // current evaluate() run is judging.
   // ---------------------------------------------------------------------------
+  let evalArmy = null;
   function keywordSet(entry) {
     const set = new Set();
-    const kws = (entry && entry.unitData && entry.unitData.keywords) || [];
+    const kws = (typeof App.effectiveKeywords === 'function')
+      ? App.effectiveKeywords(entry, evalArmy)
+      : ((entry && entry.unitData && entry.unitData.keywords) || []);
     kws.forEach(k => {
       const s = (typeof k === 'string') ? k : (k && (k.name || k.keyword)) || '';
       if (s) set.add(String(s).toLowerCase());
@@ -106,6 +112,7 @@
   // the rule title, `fix` an optional one-click remedy button.
   // ---------------------------------------------------------------------------
   function evaluate(army) {
+    evalArmy = army || null;
     const entries = (army && army.entries) || [];
     const rows = [];
 

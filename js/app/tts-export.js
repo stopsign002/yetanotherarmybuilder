@@ -385,7 +385,7 @@
   }
 
   // ── one army entry → one unitAsset (per copy) ────────────────────────────
-  function buildUnitAsset(unit, entry, factionName) {
+  function buildUnitAsset(unit, entry, factionName, army) {
     const resolve = makeResolver(unit);
     const wp = unit.wargearProfile || {};
     const types = modelTypes(unit, entry);
@@ -532,7 +532,13 @@
     const segs = String(factionName || '').split(' - ').map((s) => s.trim()).filter(Boolean);
     const short = segs.length ? segs[segs.length - 1] : '';
     const segKeys = new Set(segs.map(norm));
-    const kws = (unit.keywords || []).filter(Boolean).map(String);
+    // The entry's EFFECTIVE keywords (js/app/effective-keywords.js): printed +
+    // chapter + detachment / allegiance / warlord grants. `unit` can be a
+    // fresher datasheet than entry.unitData (opts.unitsById), so pass a
+    // pseudo-entry carrying it.
+    const kws = ((typeof App.effectiveKeywords === 'function')
+      ? App.effectiveKeywords({ unitData: unit, allegiance: entry && entry.allegiance }, army || null)
+      : (unit.keywords || [])).filter(Boolean).map(String);
     const faction = [];
     if (short) faction.push(short);
     kws.forEach((k) => { if (segKeys.has(norm(k)) && !faction.some((f) => norm(f) === norm(k))) faction.push(k); });
@@ -560,7 +566,7 @@
       }
       const fac = unit._factionName || opts.factionName || '';
       const copies = Math.max(1, parseInt(entry.count, 10) || 1);
-      for (let i = 0; i < copies; i++) included.push(buildUnitAsset(unit, entry, fac));
+      for (let i = 0; i < copies; i++) included.push(buildUnitAsset(unit, entry, fac, army));
     });
     return { assets: { traits: [], included }, errors };
   }
