@@ -684,6 +684,21 @@ function projectStratagem(s) {
   return { name, cp, phase, phases, turn: en(s.turn) || '', timing: '', type: en(s.type) || '', description, source: 'gdc' };
 }
 
+// Keywords a shared datasheet gains only in one army (DATASET.md §1, §11.4):
+// GDC record `conditionalKeywords: [{ keyword, faction }]` → `{ <faction
+// keyword as printed, = the chapter tail of the faction name>: [keyword…] }`.
+// Not folded into `keywords`: the unit is the same row for every chapter.
+function chapterKeywordsOf(ds) {
+  const out = {};
+  for (const c of Array.isArray(ds.conditionalKeywords) ? ds.conditionalKeywords : []) {
+    const k = en(c && c.keyword); const f = String((c && c.faction) || '').trim();
+    if (!k || !f) continue;
+    const list = (out[f] ??= []);
+    if (!list.includes(k)) list.push(k);
+  }
+  return out;
+}
+
 // ── one GDC datasheet → one unit ─────────────────────────────────────────────
 function buildUnit(ds, ctx) {
   const { fid, slug, dcu, mrow, aliasItems, log, curId, ruleText, armyRuleNames } = ctx;
@@ -793,6 +808,7 @@ function buildUnit(ds, ctx) {
     abilities, wargearAbilities,
     wargearProfile: null,
     keywords,
+    chapterKeywords: chapterKeywordsOf(ds),
     wargearOptions: [],
     points: pointsOptions.length ? pointsOptions[0] : 0,
     pointsOptions, squadOptions, ordinal,
@@ -883,7 +899,7 @@ function buildDcUnit(r, dcu, ctx) {
     stats, modelStats,
     invulnSave: profiles[0].invuln_sv != null ? svp(profiles[0].invuln_sv) : null, invulnNote: null,
     weapons: dcWeaponRows((r.weapon_ids || []).map(weapons).filter(Boolean)),
-    abilities, wargearAbilities: [], wargearProfile: null, keywords: kw, wargearOptions: [],
+    abilities, wargearAbilities: [], wargearProfile: null, keywords: kw, chapterKeywords: {}, wargearOptions: [],
     points: pointsOptions.length ? pointsOptions[0] : 0, pointsOptions, squadOptions, ordinal,
     description: '', isLegends: true, _unpriced: unpriced, attachmentRole: role, gdcLeadBy: [],
     _mfmPoints: fromMfm, _provisional: !fromMfm && !unpriced,

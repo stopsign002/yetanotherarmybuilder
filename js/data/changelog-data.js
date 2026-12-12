@@ -26,9 +26,15 @@
   const App = window.App = window.App || {};
 
   App.CHANGELOG = {
-    version:     '2026.11.13-4',
-    lastUpdated: '2026-11-13T14:00:00Z',
+    version:     '2026.12.12-1',
+    lastUpdated: '2026-12-12T19:30:00Z',
     entries: [
+      {
+        date: '2026-12-12',
+        kind: 'fix',
+        title: 'Dark Angels: Deathwing and Ravenwing units can take their enhancements',
+        description: 'In a Dark Angels army, Terminator units, Bladeguard, Sternguard, Dreadnoughts, Land Raiders and Repulsors count as DEATHWING, and bikes, speeders and fliers as RAVENWING, as GW’s army rules say. So a Captain in Terminator Armour can now take Deathwing Assault, and a Captain on Bike Lord of the Ravenwing.',
+      },
       {
         date: '2026-11-13',
         kind: 'fix',

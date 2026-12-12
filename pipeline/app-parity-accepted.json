@@ -1,1 +1,8 @@
-[]
+[
+  {
+    "match": { "faction": "adeptus-astartes", "path": "units[*].chapterKeywords.Dark Angels" },
+    "count": 31,
+    "verdict": "gdc-converter-bug",
+    "reason": "GDC's converter never read GW's `conditional_keyword` table, so GDC has no record of keywords a shared Space Marines datasheet gains in one chapter's army. Dump 995 (and 1008) has 31 rows gated only by requiredRosterFactionKeywordId = the Dark Angels faction keyword: keyword Deathwing on Ancient / Captain / Chaplain / Librarian in Terminator Armour, Terminator Squad, Terminator Assault Squad, Bladeguard Ancient, Bladeguard Veteran Squad, Sternguard Veteran Squad, Vanguard Veteran Squad with Jump Packs, Dreadnought, Ballistus / Brutalis / Redemptor / Death Company Dreadnought, Land Raider (+ Crusader, Redeemer), Repulsor (+ Executioner) — 20; keyword Ravenwing on Captain on Bike, Chaplain on Bike, Invader ATVs, Land Speeder, Outrider Squad, Storm Speeder Hailstrike / Hammerstrike / Thunderstrike, Stormhawk Interceptor, Stormraven Gunship, Stormtalon Gunship — 11. GW's army rules The Deathwing / The Ravenwing say the same in prose. Check: node -e over the dump, data.conditional_keyword filtered on requiredRosterFactionKeywordId with no requiredDetachmentId / requiredAllegianceAbilityId / requiredWarlordMiniatureId. The snapshot side builds chapterKeywords {} (absent); ours {\"Dark Angels\": [keyword]}."
+  }
+]

@@ -218,6 +218,7 @@
       if (!u) return;
       if (u.name) set.add(String(u.name).toUpperCase());
       (u.keywords || []).forEach(k => set.add(String(k).toUpperCase()));
+      Object.values(u.chapterKeywords || {}).forEach(l => (l || []).forEach(k => set.add(String(k).toUpperCase())));
     });
     _kwSet = set; _kwVersion = ver;
     return set;
@@ -737,9 +738,17 @@
     // list IS a SPACE WOLVES model, and that chapter tag is on the army, not
     // the datasheet. A keyword no unit in the whole dataset carries ("DNU",
     // a detachment name) is ignored rather than allowed to block everyone.
+    // A shared datasheet can also gain keywords in one chapter's army only
+    // (`unit.chapterKeywords`, GW's conditional_keyword: a Captain in
+    // Terminator Armour is DEATHWING in a Dark Angels army), keyed by the
+    // chapter's short name.
     const st0 = App.state || {};
+    const chapterKws = (unit && unit.chapterKeywords) || {};
     [st0.selectedChapter, st0.factionFilter].forEach((f) => {
-      if (f && f !== 'all') unitHay.add(UI.factionShort(String(f)).toUpperCase());
+      if (!f || f === 'all') return;
+      const short = UI.factionShort(String(f));
+      unitHay.add(short.toUpperCase());
+      (chapterKws[short] || []).forEach(k => unitHay.add(String(k).toUpperCase()));
     });
     const knownKeywords = UI._knownUnitKeywords ? UI._knownUnitKeywords() : null;
     const restrictionKeywords = (enh) => {

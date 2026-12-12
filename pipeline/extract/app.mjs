@@ -4,7 +4,8 @@
 //
 // Phase 1 of §11 is a drop-in: the output is exactly what extract/gdc.mjs
 // writes from the GDC snapshot (same 28 file ids, same record shapes, a
-// `_slug` on every record), so build.mjs does not change. The mapping from
+// `_slug` on every record; one added datasheet field, `conditionalKeywords`,
+// which only build.mjs chapterKeywordsOf reads). The mapping from
 // GW's relational dump to GDC's records was recovered from the pairs (dump N →
 // GDC N); where GDC evidently hand-edited or mis-converted we follow the dump
 // and pipeline/app-parity-accepted.json says why.
@@ -191,13 +192,16 @@ export function convert(dump) {
     const p = pub.get(ds.publicationId);
     if (fileOfPub(ds.publicationId) && !(p && p.isCombatPatrol) && !hiddenOnly(ds)) realName.add(T(ds).name);
   }
+  const condKw = conditionalKeywords(X, kwName, fkName);
   for (const ds of X.rows('datasheet')) {
     const p = pub.get(ds.publicationId);
     const file = fileOfPub(ds.publicationId);
     if (!file) { exclude(null, 'faction-without-file'); continue; }
     if (p && p.isCombatPatrol) { exclude(file, 'combat-patrol'); continue; }
     if (hiddenOnly(ds) && realName.has(T(ds).name)) { exclude(file, 'hidden-keyword-copy-of-published-sheet'); continue; }
-    factions[file].datasheets.push(datasheet(X, ds, factions[file], { kwName, fkName }));
+    const rec = datasheet(X, ds, factions[file], { kwName, fkName });
+    const ck = condKw.get(ds.id); if (ck) rec.conditionalKeywords = ck;
+    factions[file].datasheets.push(rec);
   }
   for (const f of Object.values(factions)) {
     f.datasheets.sort((a, b) => NAME_ORDER.compare(a.name.en, b.name.en));
@@ -307,6 +311,29 @@ function stratagem(s, f, detName, detFaction, phaseRows) {
   if (t.restrictionRules != null) o.restrictions = loc(t.restrictionRules);
   if (t.secondaryEffect) { o.secondary_effect = loc(t.secondaryEffect); o.secondary_effect_cost = Number(s.secondaryEffectAdditionalCPCost) || 0; o.secondary_effect_exclusive = !!s.secondaryEffectIsMutuallyExclusive; }
   return o;
+}
+
+// Static keyword grants (DATASET.md §11.4): GW's `conditional_keyword` rows
+// gated ONLY by the roster's faction keyword ("in a Dark Angels army this
+// Captain in Terminator Armour has the DEATHWING keyword", the army rule The
+// Deathwing / The Ravenwing). The datasheet is shared by every chapter, so the
+// grant cannot go into `keywords`; it rides on the record as
+// `conditionalKeywords: [{ keyword, faction }]` (row-id order) and build.mjs
+// turns it into the unit's `chapterKeywords`. Rows that also (or instead)
+// depend on a detachment, a chaos mark (allegiance ability) or the warlord
+// depend on the player's choices and are not emitted.
+function conditionalKeywords(X, kwName, fkName) {
+  const out = new Map();
+  const rows = X.rows('conditional_keyword').slice().sort((a, b) => strCmp(a.id, b.id));
+  for (const r of rows) {
+    if (!r.requiredRosterFactionKeywordId || r.requiredDetachmentId || r.requiredAllegianceAbilityId || r.requiredWarlordMiniatureId) continue;
+    const keyword = kwName(r.keywordId); const faction = fkName(r.requiredRosterFactionKeywordId);
+    if (!keyword || !faction || !r.datasheetId) continue;
+    const list = out.get(r.datasheetId) || [];
+    if (!list.some((x) => x.keyword.en === keyword && x.faction === faction)) list.push({ keyword: loc(keyword), faction });
+    out.set(r.datasheetId, list);
+  }
+  return out;
 }
 
 function enhancementKeywords(X, kwName, fkName) {

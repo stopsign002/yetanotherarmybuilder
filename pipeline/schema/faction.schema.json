@@ -47,6 +47,7 @@
      "wargearAbilities",
      "wargearProfile",
      "keywords",
+     "chapterKeywords",
      "wargearOptions",
      "points",
      "pointsOptions",
@@ -563,6 +564,9 @@
       "items": {
        "type": "string"
       }
+     },
+     "chapterKeywords": {
+      "type": "object"
      },
      "wargearOptions": {
       "type": "array"

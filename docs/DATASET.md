@@ -35,7 +35,7 @@ to "no detachment selected"). `armyRules` is `[{ name, description, source }]`.
 
 **Unit:** `id, name, type, chapterBadge, role, transportCapacity, stats,
 modelStats, invulnSave, invulnNote, weapons, abilities, wargearAbilities,
-wargearProfile, keywords, wargearOptions, points, pointsOptions, squadOptions,
+wargearProfile, keywords, chapterKeywords, wargearOptions, points, pointsOptions, squadOptions,
 ordinal, description, isLegends, _unpriced, attachmentRole, gdcLeadBy,
 _mfmPoints, _provisional, gdcLoadout, gdcWargear, gdcComposition,
 gdcMeleeWeapons, gdcRangedWeapons`. Allied rows add `_factionId`, `_allyOf`,
@@ -43,6 +43,14 @@ gdcMeleeWeapons, gdcRangedWeapons`. Allied rows add `_factionId`, `_allyOf`,
 
 - `type` is `"unit"`; `role` comes from the keywords; `wargearOptions` is
   always `[]` (the structure lives in `wargearProfile`, below).
+- `chapterKeywords` is `{ <faction keyword>: [keyword, …] }`: keywords the unit
+  has only in that faction's army, `{}` for most units. The key is the faction
+  keyword as GW prints it, which is the tail of the chapter's `factionName`
+  (`Dark Angels`). A Space Marines datasheet is one row shared by every
+  chapter, so these cannot go into `keywords`: a Captain in Terminator Armour
+  is DEATHWING only in a Dark Angels army. `js/ui/detail.js` adds the current
+  chapter's list to the unit's keywords when it checks an enhancement's
+  "<KEYWORD> model only" requirement. Source: §11.4 "Conditional keywords".
 - `stats` is the FIRST stat profile and equals `modelStats[0]`. `modelStats` has
   one row per distinct statline (multi-profile units such as Marneus Calgar +
   Victrix Honour Guard carry two or more). An Objective Control that parses
@@ -173,6 +181,7 @@ instead; the builder cannot tell which source it read.
 | Field group | Owner | Fallback / cross-check |
 |---|---|---|
 | datasheet set, names, keywords, `isLegends`, `role`, `type`, `transportCapacity`, `attachmentRole` | GDC `datasheets` (`imperialArmour` → legends flag; `role` from keywords) | — |
+| `chapterKeywords` | GDC datasheet `conditionalKeywords`, which `app.mjs` fills from GW's `conditional_keyword` static grants (§11.4); the frozen GDC snapshot has none, so `--source gdc` builds `{}` | — |
 | `stats`, `modelStats`, `invulnSave`, `invulnNote` | GDC `stats`, `abilities.invul`, `abilities.damaged` | — |
 | `weapons`, `gdcRangedWeapons`, `gdcMeleeWeapons` | GDC `rangedWeapons`/`meleeWeapons` | — |
 | `abilities`, `wargearAbilities` (text included) | GDC `abilities.*` (core/faction/other/wargear/special/primarch) | pinned 40kdc ability index for name-only faction abilities and 40kdc-only Legends sheets |
@@ -648,7 +657,7 @@ writes it: same top-level keys, the same 28 file ids from
 `sources.json gdc.files`, each faction `{ file, id, name, parent_name,
 compatibleDataVersion, updated, datasheets, stratagems, enhancements,
 detachments, rules: { army, detachment } }`, every record in the GDC record
-shape with `_slug`. Differences allowed at the top level only:
+shape with `_slug` (one added datasheet field, `conditionalKeywords`, below). Differences allowed at the top level only:
 `from: "app"`, `ref: null`, `version` = the dump's `data_version`, `updated`
 = the index entry's `fetchedAt`, and one new key
 
@@ -700,6 +709,24 @@ app: { package, appVersion, dataVersion, sha256, fetchedAt, source, lastCheck }
   to `cleanMarkup` is dry-run over every stored dump's English text with
   `tests/markup-dryrun.mjs` (exit 1 on a tag or placeholder left, or an
   unpaired `**` added).
+
+- **Conditional keywords** (2026-12-12). GW's `conditional_keyword` table
+  gives a datasheet a keyword under a condition: columns `keywordId`,
+  `datasheetId` and one or more of `requiredRosterFactionKeywordId`,
+  `requiredDetachmentId`, `requiredAllegianceAbilityId` (a chaos mark),
+  `requiredWarlordMiniatureId`. A row gated **only** by
+  `requiredRosterFactionKeywordId` is a static grant: in that faction's army
+  the sheet always has the keyword (at 995–1008: 20 Deathwing and 11
+  Ravenwing rows, all for the Dark Angels roster — GW's army rules The
+  Deathwing / The Ravenwing). `app.mjs` (`conditionalKeywords`) emits those on
+  the datasheet record, in row-id order, as the one field GDC's shape does not
+  have: `conditionalKeywords: [{ keyword: { en }, faction }]` (absent when
+  empty). `build.mjs` (`chapterKeywordsOf`) turns it into the unit's
+  `chapterKeywords` (§1). Rows with a detachment, mark or warlord condition
+  (Battleline in a named detachment, Shadow Legion, Deathwatch, chaos marks…)
+  depend on what the player picks and are **not emitted**; yaab has no model
+  for them yet. GDC's converter never read the table, so every emitted grant
+  is a Level 2 parity difference on the accepted list (§11.6).
 
 `build.mjs` gains only: `GDC_JSON=<path>` (env) to read a `gdc.json` from
 somewhere other than `WORK/gdc.json`, and `manifest.sources.app` = the `app`
