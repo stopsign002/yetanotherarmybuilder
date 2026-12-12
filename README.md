@@ -85,6 +85,7 @@ BROWSE_ENV="FIXTURE_USER FIXTURE_PASS" ~/sites/base/browser/browse.sh run script
 | `scripts/verify/signedin.mjs` | Signed-in and admin flows. **Writes to the live database**: run it alone |
 | `scripts/verify/split-entry.mjs`, `detachment-restore.mjs` | Split-entry button; detachments surviving a cloud pull that lands before the data |
 | `scripts/verify/wargear-rules.mjs`, `wargear-rules-unit.mjs` | Wargear inventory UI; the warning engine in node against `data/dataset/current/` (`docs/WARGEAR-RULES.md` §5/§6) |
+| `scripts/verify/conditional-keywords-ui.mjs`, `conditional-keywords.mjs` | Conditional keywords in the browser (marks, detachment Battleline, Warlord, Deathwing; `CANDIDATE=<id>` for a preview) and `App.effectiveKeywords` + YAAB1 round-trips in node (`docs/CONDITIONAL-KEYWORDS.md`) |
 | `scripts/verify/tts-export.mjs` | Tabletop Simulator export, node only (`docs/TTS-EXPORT.md` §2) |
 | `scripts/verify/dataset-parity.mjs` | Live dataset vs a candidate, in the browser (`docs/DATASET.md` §9) |
 | `scripts/app-channel-scan.py <package.xapk>` | Static scan of a GW app release for a runtime data channel (host python, no browser; `docs/DATASET.md` §11) |
