@@ -468,8 +468,20 @@ when its `failingSince` is 3 or more days old it mails `[yaab data] APP SOURCE
 UNREACHABLE since <date>` on day 3 and every 7th day after (at most once a
 day, remembered in `app-dumps/.stale-mailed`); with `YAAB_DATA_NO_MAIL=1` it
 logs `would mail:` instead. No file, or `ok: true`, means nothing happens.
-This does **not** catch APKPure lagging a store release (§11.3): the check
-succeeds, it just lists an older version.
+This does not catch APKPure lagging a store release (§11.3): the check
+succeeds, it just lists an older version. The next mail covers that.
+
+**Store-ahead mail.** Also on every run, `~/sites/base/yaab-store-check.py`
+asks Apple's lookup API
+(`itunes.apple.com/lookup?bundleId=com.gamesworkshop.w40k&country=us`) for the
+store `version` and `currentVersionReleaseDate` and compares it with the
+newest `appVersion` in `app-dumps/index.json`. When the store is ahead and the
+release is 24 h or more old, the job mails `[yaab data] app <V> released,
+APKPure still at <W>: import from a phone (§11.3)` once per store version
+(remembered in `app-dumps/.store-ahead-mailed`; `YAAB_DATA_NO_MAIL=1` logs
+`would mail:`). Each run logs one `store check:` line. A failed lookup only
+logs; it never fails the job. `YAAB_STORE_LOOKUP_FILE=<json>` feeds the
+script a canned lookup for testing.
 
 Couplings (each breaks silently if the pipeline moves):
 
@@ -611,8 +623,9 @@ app-fetch.py --store DIR [--bin DIR] [--check] [--version X.Y.Z] [--import PATH 
 **When APKPure lags a store release.** APKPure can list an older version for
 days after GW ships one (on 2026-12-10 it still listed 2.8.1 while the stores
 had 2.9.0 / data 1008). `fetch-app` then reports `up to date`, `last-check.json`
-stays `ok`, and no mail fires, so watch for a release by hand (an MFM or
-dataslate change that the app path does not show is the usual hint). The
+stays `ok`, and the APKPure check alone would stay quiet. The daily job's
+store-ahead mail (§10) catches this: it fires once the App Store has been
+ahead of every stored dump for 24 h. The
 route is a phone with the app updated from its store: enable Developer
 options → Wireless debugging, `adb pair` / `adb connect` from the host
 (`~/android/platform-tools/adb`; the "Pair with pairing code" dialog shows its
@@ -740,7 +753,8 @@ node tests/app-parity.mjs [--dump PATH] [--snapshot /app/data/gdc/11th/gdc] [--o
   <date>**` when `lastCheck.failingSince` is more than 3 days before
   `builtAt`.
 - The daily job mails `APP SOURCE UNREACHABLE` when the download has failed
-  for 3+ days (§10).
+  for 3+ days, and `app <V> released, APKPure still at <W>` when the App Store
+  has been ahead of every stored dump for 24 h (§10).
 
 ### 11.8 Not built yet
 
