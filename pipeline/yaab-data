@@ -10,7 +10,8 @@
 #   yaab-data report <id> [--mail] [--app P]
 #                                        write candidate/<id>/report.md; --mail sends it only if it differs from current
 #   yaab-data approve <id> [--app P] [--force]
-#                                        current -> previous/<ts>, candidate -> current (atomic), keep 5
+#                                        current -> previous/<ts>, candidate -> current (atomic), keep 5;
+#                                        then deletes every candidate built at or before <id>
 #   yaab-data rollback [<n>] [--app P]   restore previous/<n> (1 = newest); the replaced current is kept in previous/
 #   yaab-data list [--app P]             current, candidates, previous
 #   yaab-data preview <id> [--app P]     print the ?data=candidate:<id> URL
@@ -92,6 +93,16 @@ prune_previous(){
   # names start with a UTC timestamp, so lexical order == chronological
   ls -1 "$DS/previous" | sort -r | tail -n +$((KEEP_PREVIOUS + 1)) | while read -r d; do rm -rf "$DS/previous/$d"; done
 }
+# After approving <id>, every candidate whose id sorts at or before it is spent: the
+# approved one now lives in current/ (and later previous/), and an older one could only
+# roll data backwards (rollback uses previous/). Ids start with a UTC timestamp, so
+# lexical order == build order. Newer candidates (still under review) are kept.
+prune_candidates(){
+  [ -d "$DS/candidate" ] || return 0
+  ls -1 "$DS/candidate" | while read -r d; do
+    [[ "$d" > "$1" ]] || { rm -rf "${DS:?}/candidate/$d"; echo "pruned candidate $d"; }
+  done
+}
 stamp(){ date -u +%Y%m%dT%H%M%SZ; }
 lock(){ mkdir -p "$DS"; exec 9>"$DS/.lock"; flock -w 60 9 || die "another yaab-data approve/rollback holds $DS/.lock"; }
 
@@ -171,6 +182,7 @@ PY
       mv -T "$NEW" "$DS/current"
     fi
     prune_previous
+    prune_candidates "$ID"
     echo "approved $ID into $DS/current (previous: ${OLDID:-none})";;
   rollback)
     N="${ID:-1}"; case "$N" in ''|*[!0-9]*) die "rollback takes a number (1 = newest previous)";; esac

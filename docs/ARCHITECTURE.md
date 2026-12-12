@@ -37,7 +37,7 @@ file an IIFE that attaches to a namespace global.
 | `sw.js`, `sw-kill.js`, `manifest.json` | App-shell service worker, its emergency kill switch, the PWA manifest (`docs/CACHING.md`). |
 | `login/` | The static sign-in page (`docs/AUTH-GATE.md`). |
 | `pipeline/` | The v2 data pipeline: Node `.mjs` extractors run in Docker, `extract/mfm.py` and `extract/app-fetch.py` on the host, CLI `pipeline/yaab-data`. In git, hidden by Caddy under `/pipeline/*`. Contract: `docs/DATASET.md`. |
-| `data/dataset/` | **Generated, gitignored, served.** `current/<factionId>.json` + `manifest.json`, `candidate/<id>/`, `previous/<ts>-<id>/` (last 5 approved; `rollback <n>` counts from the newest). Written only by `yaab-data`; never hand-edit. |
+| `data/dataset/` | **Generated, gitignored, served.** `current/<factionId>.json` + `manifest.json`, `candidate/<id>/` (approve deletes those at or before the approved id), `previous/<ts>-<id>/` (last 5 approved; `rollback <n>` counts from the newest). Written only by `yaab-data`; never hand-edit. |
 | `data/gdc/` | The frozen Game Datacards snapshot (data 995): `yaab-data build --source gdc` input and the app extraction's parity oracle (`docs/DATASET.md` §11); not used by the browser. |
 | `scripts/` | `stamp-assets.mjs` (cache-bust stamper), `play-e2e.mjs`, `pwa-check.mjs`, `app-channel-scan.py` (GW app data-channel scan, `docs/DATASET.md` §11), and `scripts/verify/*` headless-browser checks and CSS tooling, all driven by `~/sites/base/browser/browse.sh run`. |
 | `docs/` | These docs. |

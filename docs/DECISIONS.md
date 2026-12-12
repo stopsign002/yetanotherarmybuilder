@@ -33,6 +33,10 @@ the topic docs; this file only records why it is not the old way.
   (Was a `~/sites/base/DATA-FREEZE` file that stopped the auto-refresh, from
   2026-09-17 until 2026-10-31; changed because a freeze file is a hidden global
   switch, where an approve is a reviewed diff.)
+- `yaab-data approve <id>` deletes every candidate built at or before `<id>`.
+  (Was never pruned, approve leaving even the approved candidate behind, until
+  2026-12-12; changed because `candidate/` grew without bound — 11 dirs,
+  223 MB — on a disk-tight box, yaab#142.)
 - We do not cache factions in IndexedDB and never bump `DB_VERSION` for a data
   change; the loader fetches `data/dataset/` on every load. (Was a parsed-faction
   cache invalidated by `DB_VERSION` bumps until 2026-10-31; changed because the

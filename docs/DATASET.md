@@ -126,7 +126,8 @@ app/data/gdc/11th/gdc/             committed GDC snapshot (data 995): the `--sou
 app/data/dataset/                  gitignored, served, generated: never hand-edit
   current/<factionId>.json         what the live app loads
   current/manifest.json
-  candidate/<id>/...               same layout; `?data=candidate:<id>` previews it
+  candidate/<id>/...               same layout; `?data=candidate:<id>` previews it;
+                                   `approve <id>` deletes every candidate at or before <id>
   previous/<ts>-<id>/              last 5 replaced datasets, for rollback
 ~/sites/base/yaab-data/
   work/                            extractor outputs, scratch
@@ -414,7 +415,9 @@ newest stored dump, §11.7; `gdc` reads the frozen GDC snapshot) ·
 mailer only when the candidate differs from current) · `approve <id> [--force]`
 (refuses unless the candidate's `report.json` is ok, `--force` overriding after
 the review in §9; copies current → `previous/`, candidate → `current/`
-atomically under a lock, prunes `previous/` to 5) · `rollback [<n>]` (1 =
+atomically under a lock, prunes `previous/` to 5, then deletes every
+`candidate/` dir whose id sorts at or before `<id>`, the approved one included,
+since its copy is now `current/`; newer candidates are kept for review) · `rollback [<n>]` (1 =
 newest previous; the replaced current is kept in `previous/`) · `list` ·
 `preview <id>` (prints the URL). `--app <path>` selects the tree whose
 `data/dataset/` is read and written: `approve` and `rollback` default to the
@@ -477,7 +480,9 @@ Couplings (each breaks silently if the pipeline moves):
 - Backup: `data/dataset` is not in git and not in the config tarball; the
   media leg is its only copy (`MEDIA_GLOBS` in `~/sites/base/backup.env`
   carries `app/data/dataset/current`, uploaded with `rclone copy`). `previous/`
-  and `candidate/` have no off-box copy. `backup.sh` excludes
+  and `candidate/` have no off-box copy. Candidates are regenerable and only
+  `approve` prunes them (§8), so between approvals they pile up; any candidate
+  dir older than `current/manifest.json`'s id is safe to delete by hand. `backup.sh` excludes
   `yaab-data/{app-dumps,bin,scratch}`: the stored dumps are not backed up,
   and every one except an `import` can be downloaded again as `app@version`.
 - The cards site serves the approved dataset from yaab's tree at
