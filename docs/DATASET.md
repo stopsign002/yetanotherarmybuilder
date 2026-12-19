@@ -72,10 +72,11 @@ gdcMeleeWeapons, gdcRangedWeapons`. Allied rows add `_factionId`, `_allyOf`,
 - `invulnSave` is e.g. `"4+"`; `invulnNote` is the footnote text.
 - `weapons` are plain objects `{ name, _typeName, Range, A, S, AP, D, WS|BS }`
   with `_keywordDefs` where the weapon has keywords. `abilities` are
-  `{ name, description, isCore, id }`. GW flags some abilities Aura, Psychic
-  or Bondsman (`isAura` / `isPsychic` / `isBondsman` on the `gdc.json`
-  record); the name then carries the tag as GW prints it,
-  `"Paladin’s Duty (Bondsman)"`, `"Mindshock Pod (Aura, Psychic)"`, whether
+  `{ name, description, isCore, id }`. GW flags some abilities Aura, Psychic,
+  Pain or Bondsman (`isAura` / `isPsychic` / `isPain` / `isBondsman` on the
+  `gdc.json` record); the name then carries the tag as GW prints it,
+  `"Paladin’s Duty (Bondsman)"`, `"Mindshock Pod (Aura, Psychic)"`,
+  `"Pain Parasite (Pain)"` (Drukhari; GW's faction pack prints it so), whether
   or not GW's own name already had it. `id` is still built from GW's name.
   The Bondsman army rule and its stratagems select models by that tag.
 - `description` is always `''` (kept for the shape).

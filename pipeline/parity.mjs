@@ -41,7 +41,7 @@ const nk = (v, stripParen = false) => {
   if (stripParen) t = t.replace(/\s*\([^)]*\)\s*$/, '');
   return t.replace(/[^a-z0-9]+/g, ' ').trim();
 };
-const abKey = v => nk(String(v ?? '').replace(/\s*\((?:aura|psychic|bondsman)(?:\s*,\s*(?:aura|psychic|bondsman))*\)\s*$/i, ''));
+const abKey = v => nk(String(v ?? '').replace(/\s*\((?:aura|psychic|pain|bondsman)(?:\s*,\s*(?:aura|psychic|pain|bondsman))*\)\s*$/i, ''));
 // keyed map with #n suffix for duplicate keys
 function keyed(list, keyFn) {
   const m = new Map(); const seen = {};

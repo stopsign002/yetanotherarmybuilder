@@ -751,13 +751,13 @@ function buildUnit(ds, ctx) {
     if (dm) d = d.replace('1-N', '1-' + dm[1]);
     push({ name: n, description: d, isCore: true, id: aid });
   });
-  // GW flags an ability Aura / Psychic / Bondsman and prints the tag after
+  // GW flags an ability Aura / Psychic / Pain / Bondsman and prints the tag after
   // its name ("Paladin’s Duty (Bondsman)"); a few names already carry it.
   // The id is still built from GW's name, so existing ids don't move.
-  const TAGS = [['isAura', 'Aura'], ['isPsychic', 'Psychic'], ['isBondsman', 'Bondsman']];
+  const TAGS = [['isAura', 'Aura'], ['isPsychic', 'Psychic'], ['isPain', 'Pain'], ['isBondsman', 'Bondsman']];
   (ab.other || []).forEach((a) => {
     const n = en(a && a.name); if (!n) return;
-    const bare = n.replace(/\s*\((?:aura|psychic|bondsman)(?:\s*,\s*(?:aura|psychic|bondsman))*\)\s*$/i, '');
+    const bare = n.replace(/\s*\((?:aura|psychic|pain|bondsman)(?:\s*,\s*(?:aura|psychic|pain|bondsman))*\)\s*$/i, '');
     const tags = TAGS.filter(([f, t]) => a[f] || new RegExp('\\b' + t + '\\b', 'i').test(n.slice(bare.length))).map(([, t]) => t);
     push({ name: tags.length ? `${bare} (${tags.join(', ')})` : n, description: C(a.description), isCore: false, id: kebab(n) });
   });
