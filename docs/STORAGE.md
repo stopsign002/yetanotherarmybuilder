@@ -74,7 +74,7 @@ All keys carry the `yaab_` prefix (the Cache API entry above is the only
 | Key | Store | Module | Purpose | Class |
 |---|---|---|---|---|
 | `yaab_theme` | local | `theme-boot.js`, `app/themes.js` | Theme id: `grimdark`, `brutalist` or `brutalist-dark`. | Pref, cloud-synced (follows the account) |
-| `yaab_show_legends` | local | `app/legends-toggle.js`, `app/settings-drawer.js` | Show `[Legends]` units. | Pref |
+| `yaab_show_legends` | local | `app/legends-toggle.js`, `app/settings-drawer.js` | Show `[Legends]` units in Build's roster (Waha always shows them). | Pref |
 | `yaab_show_allies` | local | `app/allies.js`, `app/settings-drawer.js` | Show allied units on a host faction's roster. Defaults off: only `'1'` turns them on. | Pref |
 | `yaab_reduced_motion` | local | `app/settings-drawer.js` | App-level reduced-motion override, in addition to the OS setting. | Pref |
 | `yaab_kotc_enabled` | local | `app/kotc.js` | King of the Coliseum checks on/off (`'1'`/`'0'`). Not army data, so it stays out of the YAAB1 export and cloud sync. | Device-local pref |

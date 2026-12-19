@@ -193,6 +193,28 @@ body.reduce-motion .waha-reader { animation: none !important; }
 /* Datasheet cards: the roster card, compacted. */
 .waha-unit-card { cursor: pointer; margin: 0; }
 #waha-mode .waha-unit-card { padding-top: var(--sp-3); padding-bottom: var(--sp-3); }
+/* Legends: an amber "L" chip, the Legends toggle's glyph. On the card it
+ * replaces the roster's "LEGENDS" corner word (unit-card.css ::after).
+ * --nb-gold is the brutalist themes' Legends gold; grimdark has none. */
+.waha-legends-l,
+#waha-mode .waha-unit-card.unit-card-legends::after {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 18px;
+  height: 18px;
+  border: 1px solid var(--nb-gold, rgba(217, 181, 102, 0.55));
+  border-radius: var(--radius-xs);
+  background: rgba(217, 181, 102, 0.08);
+  color: var(--nb-gold, #d9b566);
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: 0;
+  line-height: 1;
+  opacity: 1;
+}
+.waha-legends-l { flex: 0 0 auto; }
+#waha-mode .waha-unit-card.unit-card-legends::after { content: "L"; }
 
 /* ── Directory + faction view */
 .waha-tiles { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: var(--sp-4); }

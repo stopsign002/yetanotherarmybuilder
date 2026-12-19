@@ -26,9 +26,15 @@
   const App = window.App = window.App || {};
 
   App.CHANGELOG = {
-    version:     '2026.12.12-2',
-    lastUpdated: '2026-12-12T20:30:00Z',
+    version:     '2026.12.19-1',
+    lastUpdated: '2026-12-19T03:00:00Z',
     entries: [
+      {
+        date: '2026-12-19',
+        kind: 'change',
+        title: 'Waha shows Legends datasheets',
+        description: 'Waha now finds every Legends unit, such as the Cerastus Knight Atrapos, without turning on the Legends toggle in Build. Each one carries an amber L on its card, and its datasheet is tagged “LEGENDS — casual play”. The toggle still hides them in Build.',
+      },
       {
         date: '2026-12-12',
         kind: 'feature',

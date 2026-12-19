@@ -77,5 +77,8 @@ the topic docs; this file only records why it is not the old way.
 - We load every feature module eagerly with a `<script defer>`. (Was a
   `js/app/lazy-modules.js` placeholder loader; removed, a new module is one more
   script tag.)
+- Waha always lists Legends datasheets, each marked with an amber "L". (Owner,
+  2026-12-19. Was only when Build's Legends toggle was on; changed because Waha is
+  for looking things up, and a unit you can't find reads as missing data.)
 - Play mode has no wound tracker: "wounds are tracked on the board, not in the
   app". (Owner request 2026-09-24 removed the earlier wounds stepper.)

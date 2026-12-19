@@ -10,7 +10,7 @@ Implementation: `js/ui/waha-mode.js`, `css/waha-mode.css`. Mode switching, persi
 2. **No building affordances anywhere in Waha.** No Add to Army, squad stepper, wargear picker, enhancement eligibility or taken state, detachment checkboxes, `detailActions` hook buttons, or double-click-to-add.
 3. **Opens on everything, every time.** Faction filter = All factions, query empty, focus in the search box. No seeding from the builder, no remembered query. It remembers only the last 10 things opened.
 4. **One search box, always visible, searching every kind** across all factions (or one when the filter is set). Results group by kind; kind tabs only narrow; the box never moves.
-5. **Everything the data has is reachable:** every faction, every detachment as one sheet (rule + enhancements + stratagems), every datasheet (Legends only when `localStorage.yaab_show_legends === '1'`, with their existing badge), army rules, faction stratagems, core stratagems.
+5. **Everything the data has is reachable:** every faction, every detachment as one sheet (rule + enhancements + stratagems), every datasheet (Legends always, whatever Build's Legends toggle says, each marked with an amber "L": the card's corner, the recent-list row, and the reader's "LEGENDS — casual play" tag), army rules, faction stratagems, core stratagems.
 6. **Reachable from Build on desktop and phone, in every theme, and the way back is obvious.**
 
 ## Data (read-only, from `App.state.factions`)
@@ -57,7 +57,7 @@ Reused renderers: `UI.createUnitCard(unit, isSelected, opts)` (compact via CSS),
 
 ## Search index and ranking
 
-Built lazily on first activation after factions load; rebuilt when `App.state.factionsVersion`, the Legends preference or the loaded stratagem count changes. Record: `{ kind, key, name, factionName, factionId, detName?, line, hay, ref }`. `hay` is lower-cased `name + keywords + ability names + weapon names` for datasheets, `name + description` for everything else. Kinds: `unit`, `det`, `strat` (detachment + faction + core), `rule` (army + detachment rules), `enh`. Legends units are indexed only when the preference is on (re-read each activation).
+Built lazily on first activation after factions load; rebuilt when `App.state.factionsVersion` or the loaded stratagem count changes. Record: `{ kind, key, name, factionName, factionId, detName?, line, hay, ref }`. `hay` is lower-cased `name + keywords + ability names + weapon names` for datasheets, `name + description` for everything else. Kinds: `unit`, `det`, `strat` (detachment + faction + core), `rule` (army + detachment rules), `enh`. Legends units are always indexed; `yaab_show_legends` is Build's roster filter and Waha never reads it.
 
 The query is lower-cased and split on whitespace; every token must match `hay`. Rank: name starts with any token, then name contains, then `hay`-only, then alphabetical. Input is debounced 80 ms. Keys inside Waha: `/` focuses the box (not while typing in another input), `Enter` opens the first visible result, `↑` / `↓` move a highlight through visible rows, `Esc` clears the query. Core stratagems stay visible under a faction filter.
 

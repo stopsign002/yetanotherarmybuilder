@@ -64,9 +64,6 @@
     return !!host && !host.hidden && host.classList.contains('mode-active');
   }
   function isPhone() { return !!(_mql && _mql.matches); }
-  function legendsOn() {
-    try { return localStorage.getItem('yaab_show_legends') === '1'; } catch (_) { return false; }
-  }
   function factionsReady() {
     const s = App.state;
     return !!(s && Array.isArray(s.factions) && s.factions.length >= MIN_FACTIONS);
@@ -106,9 +103,10 @@
   }
 
   // ── index ─────────────────────────────────────────────────────────────
-  // One record per searchable thing. Rebuilt when factionsVersion, the
-  // Legends pref, or the amount of loaded stratagem text changes (the GDC
-  // stratagems arrive a few seconds after the factions do).
+  // One record per searchable thing. Rebuilt when factionsVersion or the
+  // amount of loaded stratagem text changes (the GDC stratagems arrive a few
+  // seconds after the factions do). Legends units are always indexed: Waha is
+  // for looking things up, so Build's Legends toggle doesn't apply here.
   function signature() {
     const s = App.state;
     let n = 0;
@@ -116,12 +114,11 @@
       n += (f.factionStratagems || []).length + (f.gdcFactionStratagems || []).length;
       (f.detachments || []).forEach(d => { n += (d.stratagems || []).length + (d.gdcStratagems || []).length; });
     });
-    return ((s && s.factionsVersion) || 0) + '|' + (legendsOn() ? 1 : 0) + '|' + n;
+    return ((s && s.factionsVersion) || 0) + '|' + n;
   }
   function recKey(kind, key) { return kind + '\u0001' + key; }
 
   function buildIndex() {
-    const legends = legendsOn();
     const recs = [];
     const byKey = new Map();
     const unitsByName = new Map();
@@ -175,7 +172,6 @@
 
       (f.units || []).forEach(u => {
         if (!u || !u.name) return;
-        if (u.isLegends && !legends) return;
         unitCount++;
         const hay = [u.name]
           .concat(u.keywords || [])
@@ -323,6 +319,9 @@
   }
 
   // ── results ───────────────────────────────────────────────────────────
+  // Legends units get an amber "L" (the Legends toggle's glyph): on the full
+  // card it replaces the roster's LEGENDS corner word (css/waha-mode.css).
+  const LEGENDS_L = '<span class="waha-legends-l" title="Legends (casual play)" aria-label="Legends">L</span>';
   function rowFor(rec, compact) {
     const sel = !!(S.sel && S.sel.kind === rec.kind && S.sel.key === rec.key);
     let node;
@@ -339,7 +338,8 @@
       node.innerHTML = '<span class="waha-row-glyph" aria-hidden="true">' + GLYPH[rec.kind] + '</span>'
         + '<span class="waha-row-main"><span class="waha-row-name">' + esc(rec.name) + '</span>'
         + '<span class="waha-row-sub">' + esc(sub) + '</span></span>'
-        + '<span class="waha-row-line">' + esc(rec.line || '') + '</span>';
+        + '<span class="waha-row-line">' + esc(rec.line || '') + '</span>'
+        + (rec.kind === 'unit' && rec.ref && rec.ref.isLegends ? LEGENDS_L : '');
       if (sel) node.classList.add('is-sel');
     }
     node.dataset.wahaKind = rec.kind;
@@ -583,6 +583,12 @@
       const det = dets.find(d => d.name === S.enhDet);
       if (window.UI && UI.renderUnitDetail) {
         UI.renderUnitDetail(rec.ref, det ? det.enhancements : [], [], { host, browseView: true });
+      }
+      // the Build pane's "LEGENDS — casual play" tag (app/legends-toggle.js) only
+      // watches #unit-detail-panel, so the reader adds its own
+      const nameEl = rec.ref && rec.ref.isLegends && host.querySelector('.detail-name');
+      if (nameEl && !host.querySelector('.detail-legends-tag')) {
+        nameEl.insertAdjacentElement('afterend', el('span', 'detail-legends-tag', 'LEGENDS — casual play'));
       }
     };
     if (dets.length) {
