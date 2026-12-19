@@ -26,9 +26,15 @@
   const App = window.App = window.App || {};
 
   App.CHANGELOG = {
-    version:     '2026.12.19-1',
-    lastUpdated: '2026-12-19T03:00:00Z',
+    version:     '2026.12.19-2',
+    lastUpdated: '2026-12-19T03:40:00Z',
     entries: [
+      {
+        date: '2026-12-19',
+        kind: 'fix',
+        title: 'Legends switch in the Units pane',
+        description: 'The Units pane’s filter row now has a Legends checkbox, on phone and desktop, that shows or hides Legends units such as the Cerastus Knights. It is the same setting as Settings → Show Legends units, and the × that clears filters leaves it alone.',
+      },
       {
         date: '2026-12-19',
         kind: 'change',

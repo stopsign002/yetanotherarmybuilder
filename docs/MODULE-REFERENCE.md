@@ -363,11 +363,11 @@ Where the neighbouring topics live (not restated here):
 
 ### `js/app/legends-toggle.js`
 - **Purpose:** Show/hide `[Legends]` units + corner badge.
-- **Exports:** Toolbar button + `rosterFilters` predicate + `cardClassContributors` (`.unit-legends`).
-- **Depends on:** `App.hooks`, `App.renderUnitRosterWithContext`.
+- **Exports:** Toolbar action (registered, never mounted: not in `TOPBAR_SHELF_IDS`; the Settings drawer calls its `onClick`) + the Units-pane "Legends" checkbox chip + `rosterFilters` predicate + `cardClassContributors` (`.unit-card-legends`).
+- **Depends on:** `App.hooks` (`chipClearers`, `modeChange`), `App.renderUnitRosterWithContext`.
 - **Storage:** `localStorage.yaab_show_legends` (`'1'` / `'0'`).
-- **DOM:** `#yaab-btn-legends`.
-- **Notes:** Detail panel gets a "LEGENDS — casual play" tag via MutationObserver on render.
+- **DOM:** `#roster-filter-chips .legends-chip`.
+- **Notes:** The chip is the pref, not a filter: `×` leaves it alone (its clearer only restores `.active`) and it is not in `chipActive`. Detail panel gets a "LEGENDS — casual play" tag via MutationObserver on render.
 
 ### `js/app/allies.js`
 - **Purpose:** Surface 11e allied units (Daemonic Pact, Imperial Agents, Brood Brothers…) on their HOST faction's roster: ALLY badge, visibility toggle, detail-panel tag, and an "Ally" roster-filter chip.

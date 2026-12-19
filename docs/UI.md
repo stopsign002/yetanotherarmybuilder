@@ -75,7 +75,7 @@ The patterns to copy are the drag-to-reorder drop in `js/ui/flip-animations.js` 
 
 ## Roster filter chips
 
-`#roster-filter-chips` is created once by `js/ui/roster.js` (`ensureChipBar`), which owns the six keyword chips (Battleline … Psyker) and the trailing `×` clear button. **Feature modules add their own chips by injecting into that bar** rather than extending `UI.roles`. `favorites.js` (★ Favorites, ⟲ Recents), `allies.js` (Ally) and `fits-budget.js` (Fits budget) are the precedents:
+`#roster-filter-chips` is created once by `js/ui/roster.js` (`ensureChipBar`), which owns the six keyword chips (Battleline … Psyker) and the trailing `×` clear button. **Feature modules add their own chips by injecting into that bar** rather than extending `UI.roles`. `favorites.js` (★ Favorites, ⟲ Recents), `allies.js` (Ally), `fits-budget.js` (Fits budget) and `legends-toggle.js` (Legends) are the precedents:
 
 - Wait for the bar with a `MutationObserver` on `#panel-center`, disconnect once injected, and re-check on `modeChange` (roster.js builds the bar on first render, so it does not exist at bootstrap).
 - Insert **before** `.filter-chips-clear` so `×` stays last.
@@ -96,7 +96,7 @@ if (!Array.isArray(App.hooks.chipActive))   App.hooks.chipActive   = [];
 
 A new chip therefore needs: a clearer that zeroes its flag(s), a predicate that reports whether it is active, and a `UI.syncChipClearVisibility()` call at the end of its own click handler. See `favorites.js` (`clearFavRecentChip` / `registerChipHooks`) or `allies.js` (`clearAllyChip`).
 
-**Checkbox chips.** `fits-budget.js` is the precedent for a chip that is a real `<label class="filter-chip filter-chip-check"><input type="checkbox">…</label>`: same bar, same hooks, same `×`; its clearer also unchecks the input.
+**Checkbox chips.** `fits-budget.js` is the precedent for a chip that is a real `<label class="filter-chip filter-chip-check"><input type="checkbox">…</label>`: same bar, same hooks, same `×`; its clearer also unchecks the input. `legends-toggle.js`'s Legends chip is the one exception to `×`: it is the persisted `yaab_show_legends` pref (the same switch as the Settings drawer row), so `×` leaves it ticked, its clearer only restores the `.active` class `×` stripped, and it registers no `chipActive` predicate.
 
 ### The Ally chip
 
