@@ -17,6 +17,10 @@ anything under `/api/*`). How it all fits together: `README.md`.
   `~/sites/base/.yaab-tree.lock`. So: keep your edits short-lived, and take the
   lock **per commit**, never for the whole session:
   `flock ~/sites/base/.yaab-tree.lock git commit …`, then push.
+  **Exception:** inside an issue-solver run whose prompt says the app-tree lock
+  is "HELD BY THIS RUN", the wrapper already holds it, so `flock` would block
+  forever — commit without it. (The bug fixer commits from its own process, so
+  its agent never runs `git commit`.)
 - **The site is login-gated.** A signed-out request gets a 302 to `/login`, so
   `browse.sh shot` shows only the sign-in page. Browser scripts must sign in
   with the fixture account (`claude_verify`): `set -a; . ~/sites/base/yaab-fixture.env; set +a`,
