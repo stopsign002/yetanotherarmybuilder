@@ -423,7 +423,18 @@
     R.hideFaction = !!(factionFilter && factionFilter !== 'all');
 
     if (filtered.length === 0) {
-      if (empty) empty.style.display = '';
+      if (empty) {
+        // #roster-empty starts out holding the boot placeholder ("Loading
+        // faction data…"). Once any units have loaded, an empty result means
+        // the filters matched nothing, so say that instead (yaab#147).
+        const ps = empty.querySelectorAll('p');
+        if (units && units.length > 0 && ps.length >= 2) {
+          const term = (searchTerm || '').trim();
+          ps[0].textContent = term ? `No units match “${term}”` : 'No units match';
+          ps[1].textContent = 'Try a different search, or clear the filters above.';
+        }
+        empty.style.display = '';
+      }
       return;
     }
     if (empty) empty.style.display = 'none';

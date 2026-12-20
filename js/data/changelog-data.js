@@ -26,9 +26,15 @@
   const App = window.App = window.App || {};
 
   App.CHANGELOG = {
-    version:     '2026.12.19-2',
-    lastUpdated: '2026-12-19T03:40:00Z',
+    version:     '2026.12.20-1',
+    lastUpdated: '2026-12-20T07:20:00Z',
     entries: [
+      {
+        date: '2026-12-20',
+        kind: 'fix',
+        title: 'Empty search no longer says “Loading”',
+        description: 'When a search or filter in the Units pane matches nothing, the pane now says “No units match” instead of “Loading faction data…”, so an empty result no longer looks like the data is still loading.',
+      },
       {
         date: '2026-12-19',
         kind: 'fix',

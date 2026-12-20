@@ -621,7 +621,7 @@ Where the neighbouring topics live (not restated here):
 - **Depends on:** `App.hooks.cardClassContributors`, `App.hooks.rosterFilters`, `App.PointsFilter.TOKEN_RE`.
 - **Storage:** none (module-local `R` state object holds chip state and rendered cursor).
 - **DOM:** `#unit-grid`, `#roster-empty`, `#unit-count-badge`, `#roster-filter-chips`.
-- **Notes:** `INITIAL_PAGE=120`, `APPEND_PAGE=80`, `SCROLL_APPEND_PX=400`. Role chips cycle `undefined → 'include' → 'exclude' → undefined`. Role chips match the unit's effective keywords (`App.effectiveKeywords`), so the Battleline chip follows the selected detachment. Search AND-ed across name/keywords/faction. Strips points-comparator tokens before name matching.
+- **Notes:** `INITIAL_PAGE=120`, `APPEND_PAGE=80`, `SCROLL_APPEND_PX=400`. Role chips cycle `undefined → 'include' → 'exclude' → undefined`. Role chips match the unit's effective keywords (`App.effectiveKeywords`), so the Battleline chip follows the selected detachment. Search AND-ed across name/keywords/faction. Strips points-comparator tokens before name matching. `#roster-empty` holds the boot placeholder ("Loading faction data…") until units exist; an empty result after that rewrites it to "No units match" (naming the search), so it never reads as still loading.
 
 ### `js/ui/detail.js`
 - **Purpose:** Right-panel unit + rule detail rendering. Owns Led-By reverse index.

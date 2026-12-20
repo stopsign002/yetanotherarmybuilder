@@ -89,6 +89,7 @@ BROWSE_ENV="FIXTURE_USER FIXTURE_PASS" ~/sites/base/browser/browse.sh run script
 | `scripts/verify/tts-export.mjs` | Tabletop Simulator export, node only (`docs/TTS-EXPORT.md` §2) |
 | `scripts/verify/ability-tags.mjs` | Knight Paladin shows `Paladin’s Duty (Bondsman)` and the Drukhari Archon `Hatred Eternal (Pain)`, at both widths and themes (`CANDIDATE=<id>`; `docs/DATASET.md` §1) |
 | `scripts/verify/legends-chip.mjs` | The Units pane's Legends checkbox chip: shows the Cerastus Knights, survives `×` and a reload, saves the pref; both widths, every theme (`docs/UI.md` "Checkbox chips") |
+| `scripts/verify/empty-search.mjs` | The Units pane's empty state: a search matching nothing says "No units match" (not "Loading faction data…"), clearing it brings the cards back; both widths, two themes |
 | `scripts/verify/waha-legends.mjs` | Waha lists Legends datasheets with the Legends toggle off, each marked with the amber L (card, reader tag, recent row), at both widths in every theme (`docs/WAHA-MODE.md` invariant 5) |
 | `scripts/verify/dataset-parity.mjs` | Live dataset vs a candidate, in the browser (`docs/DATASET.md` §9) |
 | `scripts/app-channel-scan.py <package.xapk>` | Static scan of a GW app release for a runtime data channel (host python, no browser; `docs/DATASET.md` §11) |
