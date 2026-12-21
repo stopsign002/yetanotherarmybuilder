@@ -139,7 +139,7 @@ Where the neighbouring topics live (not restated here):
 
 ### `js/app/detachment-picker.js`
 - **Purpose:** The "Detachments" box — multi-select detachment picker (replaced the single-select dropdown).
-- **Exports:** `App.renderDetachmentPicker`, `App.toggleDetachment`, `App.setSelectedDetachments`, `App.getAvailableDetachments`, `App.getActiveEnhancements` (also proxies `App.getCurrentFaction` / `getDetachmentFaction`). Registers `App.hooks.bootstrap`.
+- **Exports:** `App.renderDetachmentPicker`, `App.toggleDetachment`, `App.setSelectedDetachments`, `App.getAvailableDetachments`, `App.getActiveEnhancements` (also proxies `App.getCurrentFaction` / `getDetachmentFaction`), and the enhancement-limit helpers `App.upgradeTarget` (an enhancement's "<TARGET> unit only" clause → TARGET, or null for a Character enhancement; strips the dataset's `**` bold, accepts slash alternatives and a leading "Friendly"; `ui/detail.js` matches TARGET against the unit), `App.isUpgradeEnhancement`, `App.enhancementTakenBy`. Registers `App.hooks.bootstrap`.
 - **Depends on:** `App.state`, `UI.updateFactionRules`, `UI.renderDetachmentDetail`.
 - **Storage:** none (selection lives in `App.state`, persisted with the army).
 - **DOM:** `#detachments-body`, `#detachments-total`.

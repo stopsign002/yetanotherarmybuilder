@@ -155,11 +155,25 @@
   // A unit takes at most ONE enhancement, and each enhancement can be taken
   // only once per army — except UPGRADE enhancements ("<UNIT> unit only.",
   // usually named "… (Upgrade)"), which several units may take.
-  const UPGRADE_CLAUSE = /(?:^|[.!?][)"'’]?\s+)([A-Z][A-Z0-9'’\- ]+?)\s+unit only\b/;
+  // The clause is usually first, but may follow a sentence of flavour text, so
+  // accept it at the start OR at any sentence boundary. The dataset prints the
+  // target in Markdown bold ("**TOMB BLADES** unit only."), so strip `**`
+  // before matching: with the markers left in, no upgrade matched and every
+  // one read as Character-only.
+  // Alternatives are slash-separated ("RANGERS/SHROUD RUNNERS unit only"), and
+  // the clause may open with "Friendly".
+  const UPGRADE_CLAUSE = /(?:^|[.!?][)"'’]?\s+)(?:Friendly\s+)?([A-Z][A-Z0-9'’\u2011\-\/ ]+?)\s+unit only\b/;
+  // "<TARGET> unit only" → TARGET (upper case), or null for a regular
+  // Character enhancement. detail.js matches it against the unit.
+  App.upgradeTarget = function (enh) {
+    const text = String(enh && enh.description || '').replace(/\*\*/g, '').trim();
+    const m = UPGRADE_CLAUSE.exec(text);
+    return m ? m[1].trim() : null;
+  };
   App.isUpgradeEnhancement = function (enh) {
     if (!enh) return false;
     if (/\(upgrade\)/i.test(String(enh.name || ''))) return true;
-    return UPGRADE_CLAUSE.test(String(enh.description || '').trim());
+    return App.upgradeTarget(enh) != null;
   };
   // The army entry (other than `exceptIndex`) already carrying this
   // non-upgrade enhancement, or null. Upgrades are never "taken".

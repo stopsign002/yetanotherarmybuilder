@@ -710,11 +710,9 @@
     // This unit's ranged attacks have [RAPID FIRE 1].") — so accept it at the
     // start of the description OR at any sentence boundary, otherwise those
     // read as character-only enhancements (e.g. Necron "Tools of Dominion").
-    const upgradeTarget = (enh) => {
-      const m = /(?:^|[.!?][)"'’]?\s+)([A-Z][A-Z0-9'’\- ]+?)\s+unit only\b/
-        .exec(String(enh && enh.description || '').trim());
-      return m ? m[1].trim() : null;
-    };
+    // The parser (which also strips the dataset's `**bold**` markers) is
+    // App.upgradeTarget in app/detachment-picker.js.
+    const upgradeTarget = (enh) => App.upgradeTarget(enh);
     // Match target against the unit's name/keywords. Targets can be a plain
     // unit name ("WOLF GUARD TERMINATORS") or a KEYWORD CONJUNCTION
     // ("ADEPTUS CUSTODES WALKER" = keywords Adeptus Custodes + Walker), so we
@@ -734,7 +732,23 @@
       };
       return ok(0);
     };
-    const targetMatches = (target) => target.split(/\s+OR\s+/).some(t => segments(t.trim()));
+    // Alternatives: "A OR B", or slash-separated "A/B". A shared leading
+    // qualifier distributes over the slash ("RAVENWING FLY/MOUNTED" = RAVENWING
+    // FLY or RAVENWING MOUNTED), but a slash part can also be a whole unit name
+    // ("GHOSTKEEL BATTLESUIT/PATHFINDER TEAM"), so both readings are tried.
+    const alternatives = (target) => {
+      const out = [];
+      target.split(/\s+OR\s+/).forEach((alt) => {
+        const parts = alt.split('/').map(p => p.trim()).filter(Boolean);
+        const lead = parts.length > 1 ? parts[0].split(/\s+/).slice(0, -1).join(' ') : '';
+        parts.forEach((p, i) => {
+          out.push(p);
+          if (i > 0 && lead) out.push(lead + ' ' + p);
+        });
+      });
+      return out;
+    };
+    const targetMatches = (target) => alternatives(target).some(t => segments(t));
     // "<KEYWORD> model only" (#102): a character enhancement that only some
     // characters may take — Lord of the Ravenwing is RAVENWING model only, so a
     // plain Captain in a Dark Angels list must not be offered it. The list

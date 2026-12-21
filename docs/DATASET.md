@@ -738,7 +738,11 @@ app: { package, appVersion, dataVersion, sha256, fetchedAt, source, lastCheck }
   both markups, which re-renders HTML strings at every data version.) A change
   to `cleanMarkup` is dry-run over every stored dump's English text with
   `tests/markup-dryrun.mjs` (exit 1 on a tag or placeholder left, or an
-  unpaired `**` added).
+  unpaired `**` added). Frontend code that pattern-matches rule text must
+  strip `**` first: keywords inside a clause are bold
+  (`**TOMB BLADES** unit only.`), and the upgrade-enhancement parser
+  (`App.upgradeTarget`, `js/app/detachment-picker.js`) matched nothing from
+  this change until it did, so every upgrade read as Character-only.
 
 - **Conditional keywords**. GW's `conditional_keyword` table gives a
   datasheet a keyword under a condition: columns `keywordId`, `datasheetId`

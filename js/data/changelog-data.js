@@ -26,9 +26,15 @@
   const App = window.App = window.App || {};
 
   App.CHANGELOG = {
-    version:     '2026.12.20-1',
-    lastUpdated: '2026-12-20T07:20:00Z',
+    version:     '2026.12.21-1',
+    lastUpdated: '2026-12-21T03:45:00Z',
     entries: [
+      {
+        date: '2026-12-21',
+        kind: 'fix',
+        title: 'Upgrade enhancements go on the units they name again',
+        description: 'Upgrades such as Skyshroud Spearhead\u2019s Recursive Reanimation ("TOMB BLADES unit only") were offered only to Characters. They are offered to the units they name again, in every faction, including upgrades that list several units ("RANGERS/SHROUD RUNNERS").',
+      },
       {
         date: '2026-12-20',
         kind: 'fix',
