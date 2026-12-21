@@ -948,7 +948,19 @@
   // trustworthy picture of the cloud: offline, or either GET failed. A
   // failed GET /armies used to be read as "the cloud has no armies", which
   // made loop 2 delete every synced army on the device (#108).
-  async function pullAll() {
+  // The pull currently running, so a caller that needs its result (Load
+  // army) can wait for it instead of getting the `_pulling` null (#151).
+  let _pullPromise = null;
+  function pullAll() {
+    if (_pulling) return Promise.resolve(null);
+    const p = runPull();
+    _pullPromise = p;
+    p.then(() => {}, () => {}).then(() => { if (_pullPromise === p) _pullPromise = null; });
+    return p;
+  }
+  function inFlightPull() { return _pulling ? _pullPromise : null; }
+
+  async function runPull() {
     if (!syncAllowed()) return null;
     if (_pulling) return null;
     if (isOffline()) return null;
@@ -1387,6 +1399,7 @@
     notifyArmiesChanged,
     notifyKeyChanged,
     pullAll,
+    inFlightPull,
     drainQueue,
     drainNow,
     syncNow,

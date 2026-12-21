@@ -118,7 +118,7 @@ If a `putArmy` op fires for an id that's no longer in `mgr.armies` (the user del
 - on `visibilitychange → visible` and on `online` (pull first, then drain — so a device coming back online with queued edits for an army deleted elsewhere does not re-create it),
 - on **Load army** (events.js) and **Sync now** (`syncNow`, which also re-arms parked ops).
 
-It's gated by `_pulling` so concurrent triggers don't pile on, and by `syncAllowed()` (signed in, owner matches, no account-switch dialog up). `drainQueue` bails while `_pulling` is true, so `pullAll` releases `_pulling` before its own closing `drainQueue()`.
+It's gated by `_pulling` so concurrent triggers don't pile on (a second call answers `null` at once; `inFlightPull()` hands out the running pull's promise to a caller that needs its result, as Load army does), and by `syncAllowed()` (signed in, owner matches, no account-switch dialog up). `drainQueue` bails while `_pulling` is true, so `pullAll` releases `_pulling` before its own closing `drainQueue()`.
 
 **It returns `null` and changes nothing** when offline, when either GET fails for any reason other than 401 (logged once per failure streak, no toast), when `GET /armies` is not an array or `GET /state` is neither an object nor the literal `null`, or when the session changed while it waited. A failed GET is never read as an empty cloud: an empty `GET /armies` result would make section 6.2 delete every synced army on the device, and an empty `GET /state` would queue a `putState` over a newer cloud bag.
 

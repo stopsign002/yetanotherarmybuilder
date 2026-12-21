@@ -127,12 +127,16 @@
   // { ranged, melee } flat weapon rows. Prefers GDC weapons — pre-bucketed,
   // multi-profile weapons explicitly modelled, same-name dual-mode weapons
   // (Plasmancer's Plasmic lance) pre-disambiguated — and falls back to the
-  // _typeName/Range heuristic for units with no GDC entry.
+  // _typeName/Range heuristic for units with no GDC rows. Legends rows built
+  // from 40kdc carry EMPTY gdc arrays beside a full `weapons` list, so an empty
+  // pair counts as "no GDC rows", not as "no weapons".
   ds.unitWeapons = function (unit) {
-    if (Array.isArray(unit.gdcMeleeWeapons) || Array.isArray(unit.gdcRangedWeapons)) {
+    const gdcR = Array.isArray(unit.gdcRangedWeapons) ? unit.gdcRangedWeapons : [];
+    const gdcM = Array.isArray(unit.gdcMeleeWeapons) ? unit.gdcMeleeWeapons : [];
+    if (gdcR.length > 0 || gdcM.length > 0) {
       return {
-        ranged: gdcProfilesToRows(unit.gdcRangedWeapons || [], 'ranged'),
-        melee:  gdcProfilesToRows(unit.gdcMeleeWeapons  || [], 'melee'),
+        ranged: gdcProfilesToRows(gdcR, 'ranged'),
+        melee:  gdcProfilesToRows(gdcM, 'melee'),
       };
     }
     const weapons = unit.weapons || [];

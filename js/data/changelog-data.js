@@ -26,9 +26,13 @@
   const App = window.App = window.App || {};
 
   App.CHANGELOG = {
-    version:     '2026.12.21-1',
-    lastUpdated: '2026-12-21T03:45:00Z',
+    version:     '2026.12.21-2',
+    lastUpdated: '2026-12-21T07:40:00Z',
     entries: [
+      { date: '2026-12-21', kind: 'fix', title: 'Legends datasheets show their weapons again',
+        description: 'Thirteen Space Marine and Custodes datasheets (Tactical Squad, Devastator Squad, Custodian Guard, Uriel Ventris and others) showed an empty weapons table. They now list their weapons.' },
+      { date: '2026-12-21', kind: 'fix', title: 'Load army waits for your first cloud sync',
+        description: 'On a new device, opening Load army straight after signing in could say "No saved armies found" while your armies were still downloading. It now waits for that sync, and refreshes the list if the sync lands after the list opened.' },
       {
         date: '2026-12-21',
         kind: 'fix',

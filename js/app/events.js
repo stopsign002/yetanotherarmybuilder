@@ -394,19 +394,28 @@
       // devices since this tab was last in the foreground. Race against a
       // 2s timeout so a slow network can't hold the modal closed; the user
       // still gets the local list as a fallback.
+      // A pull already in flight (the boot pull on a fresh device) is waited
+      // for, not skipped; one that outlasts the 2s re-renders the still-open
+      // list when it lands, so it never sits on "No saved armies" (#151).
       const signedIn = App.Auth && App.Auth.isSignedIn && App.Auth.isSignedIn();
+      let landed = null;
       if (signedIn && App.Sync && typeof App.Sync.pullAll === 'function') {
         btn.disabled = true;
         try {
-          await Promise.race([
-            App.Sync.pullAll().catch(() => {}),
-            new Promise(r => setTimeout(r, 2000)),
-          ]);
+          const inFlight = typeof App.Sync.inFlightPull === 'function' && App.Sync.inFlightPull();
+          landed = Promise.resolve(inFlight || App.Sync.pullAll()).catch(() => {});
+          await Promise.race([landed, new Promise(r => setTimeout(r, 2000))]);
         } finally {
           btn.disabled = false;
         }
       }
       UI.showLoadModal(state.armyManager.armies);
+      if (landed) {
+        landed.then(() => {
+          const modal = document.getElementById('modal-load');
+          if (modal && !modal.hasAttribute('hidden')) UI.showLoadModal(state.armyManager.armies);
+        });
+      }
     });
 
     document.getElementById('modal-load-close').addEventListener('click', UI.hideLoadModal);

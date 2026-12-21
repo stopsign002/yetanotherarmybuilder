@@ -167,7 +167,7 @@ Where the neighbouring topics live (not restated here):
 - **Depends on:** `App.state`, `App.findUnit`, `App.renderUnitRosterWithContext`, `App.applyFactionColor`, `App.updateChapterDropdown`, `App.applyImportedSelections`, `Storage.*`, every `UI.show*Modal` / `UI.render*`, `UI.toast`.
 - **Storage:** none directly (delegates to Army/Storage/Sync).
 - **DOM:** delegates from `#unit-grid`, `#army-entry-list`, `#unit-detail-panel`, `#army-rules-section`, `#saved-army-list`. Direct on `#search-input`, `#army-name-input`, `#points-limit-input`, `#army-faction-select`, `#army-chapter-select`, `#army-detachment-select`, every `#btn-*`, `#modal-*-close`.
-- **Notes:** Double-click on a unit card adds 1× silently. On Load, races a 2s `App.Sync.pullAll()` so cloud-synced armies show up before the modal renders.
+- **Notes:** Double-click on a unit card adds 1× silently. On Load, races a 2s pull (the one already in flight, via `App.Sync.inFlightPull()`, else a new `pullAll()`) so cloud-synced armies show up before the modal renders, and re-renders the still-open list when a slower pull lands.
 
 ### `js/app/topbar.js`
 - **Purpose:** Wires the top app bar: the brand (click returns to Build), the ⌘K search button, the Settings gear and the Help (?) button. The mode tabs row exists in markup but is hidden by CSS (`.topbar-modes { display:none !important }`).
@@ -283,7 +283,7 @@ Where the neighbouring topics live (not restated here):
 
 ### `js/app/sync.js`
 - **Purpose:** Offline-first cloud sync (armies + KV bag).
-- **Exports:** `App.Sync = { pullAll, pushAll, isEnabled, isOnline, ... }`.
+- **Exports:** `App.Sync = { pullAll, inFlightPull, pushAll, isEnabled, isOnline, ... }`.
 - **Depends on:** `App.state`, `App.Auth`, `ArmyManager`, `/api/sync/*` endpoints.
 - **Storage:** `localStorage.yaab_sync_queue`, `yaab_sync_known`, `yaab_sync_state_at`.
 - **DOM:** `yaab-sync-banner`.

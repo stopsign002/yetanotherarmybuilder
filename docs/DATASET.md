@@ -85,7 +85,9 @@ gdcMeleeWeapons, gdcRangedWeapons`. Allied rows add `_factionId`, `_allyOf`,
   `js/ui/cards-mode.js`) read them. `weapons` is the structured copy the
   calculators read (`damage-calc.js`, `list-coach.js`, `matchup.js`,
   `analytics.js`, `synergy.js`, `deployment-planner.js`). Both are built from
-  the same GDC rows, so they cannot diverge; keep both.
+  the same GDC rows, so they cannot diverge; keep both. Legends rows built
+  from 40kdc have only `weapons` (both gdc arrays are `[]`), so a renderer
+  treats an empty gdc pair as "no GDC rows" and falls back to `weapons`.
 - **Points (11e is two-dimensional: squad size AND army ordinal).**
   `squadOptions` is `[{ pts, models }, ...]`, one BASE cost per distinct squad
   size, sorted ascending; `pointsOptions` is the sorted unique base costs and
