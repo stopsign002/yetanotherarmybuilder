@@ -516,13 +516,21 @@ succeeds, it just lists an older version. The next mail covers that.
 asks Apple's lookup API
 (`itunes.apple.com/lookup?bundleId=com.gamesworkshop.w40k&country=us`) for the
 store `version` and `currentVersionReleaseDate` and compares it with the
-newest `appVersion` in `app-dumps/index.json`. When the store is ahead and the
-release is 24 h or more old, the job mails `[yaab data] app <V> released,
-APKPure still at <W>: import from a phone (§11.3)` once per store version
-(remembered in `app-dumps/.store-ahead-mailed`; `YAAB_DATA_NO_MAIL=1` logs
-`would mail:`). Each run logs one `store check:` line. A failed lookup only
-logs; it never fails the job. `YAAB_STORE_LOOKUP_FILE=<json>` feeds the
-script a canned lookup for testing.
+newest `appVersion` in `app-dumps/index.json`. When the App Store is ahead and
+the release is 24 h or more old, it also reads the version from the Google Play
+page (`play.google.com/store/apps/details?id=com.gamesworkshop.w40k`, embedded
+in the HTML as `[[["2.9.0"]]`), because the import route needs an Android
+phone and GW can ship a release to iOS only (2.9.1 on 2026-12-23 never reached
+Play). If Play is not ahead of the stored dump it only logs `waiting for an
+android release`; if Play is ahead, `<V>` is the Play version; if the page
+cannot be fetched or parsed (no single version match), it decides on the App
+Store alone. The job then mails `[yaab data] app <V> released, APKPure still at
+<W>: import from a phone (§11.3)` once per version and source (remembered as
+`<V> play` or `<V> appstore` in `app-dumps/.store-ahead-mailed`;
+`YAAB_DATA_NO_MAIL=1` logs `would mail:`). Each run logs one `store check:`
+line. A failed lookup only logs; it never fails the job.
+`YAAB_STORE_LOOKUP_FILE=<json>` and `YAAB_PLAY_PAGE_FILE=<html>` feed the
+script a canned lookup and Play page for testing.
 
 Couplings (each breaks silently if the pipeline moves):
 
@@ -666,7 +674,7 @@ days after GW ships one (on 2026-12-10 it still listed 2.8.1 while the stores
 had 2.9.0 / data 1008). `fetch-app` then reports `up to date`, `last-check.json`
 stays `ok`, and the APKPure check alone would stay quiet. The daily job's
 store-ahead mail (§10) catches this: it fires once the App Store has been
-ahead of every stored dump for 24 h. The
+ahead of every stored dump for 24 h and Google Play has the version too. The
 route is a phone with the app updated from its store: enable Developer
 options → Wireless debugging, `adb pair` / `adb connect` from the host
 (`~/android/platform-tools/adb`; the "Pair with pairing code" dialog shows its
@@ -831,7 +839,8 @@ node tests/app-parity.mjs [--dump PATH] [--snapshot /app/data/gdc/11th/gdc] [--o
   `builtAt`.
 - The daily job mails `APP SOURCE UNREACHABLE` when the download has failed
   for 3+ days, and `app <V> released, APKPure still at <W>` when the App Store
-  has been ahead of every stored dump for 24 h (§10).
+  has been ahead of every stored dump for 24 h and Google Play is ahead too
+  (§10).
 
 ### 11.8 Not built yet
 
